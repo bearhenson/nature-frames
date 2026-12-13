@@ -26,6 +26,8 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 ### Keyboard and mouse
 - **L** adds the photo on screen to Favorites, or removes it.
 - **← and →** go to the previous and next photo. The last 12 photos on each screen are kept for going back.
+- **Space** pauses the slideshow: the photo stays and holds still, and a **Paused** badge shows in the middle of the screen, then a small "Paused · Space to resume" pill stays in the top-left corner. Press Space again and a **Resuming** badge shows as the slideshow carries on. ← and → still browse while paused.
+- **Double-click** the photo to add it to Favorites, with a big heart that pops up in the middle, as on Instagram.
 - **Esc** is the only key that ends the slideshow. A hint in the top-right corner says so when the slideshow starts and whenever the controls are showing.
 - **Move the mouse** (or click, or press another key) to bring back the credit and the links:
   - **More by the photographer** opens their Unsplash profile.
@@ -50,6 +52,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 
 ### Favorites (♥)
 - **The heart button** (♥, below the save button) adds the photo on screen to your **Favorites**, and fills in red. Click it again to remove the photo. Pressing **L** does the same.
+- **Double-click the photo** to favorite it the quick way: a big white heart springs up in the middle of the screen and fades away. A double-click only adds; to remove a favorite, use the ♥ button or L.
 - In Settings, **♥ Favorites** is the first category, with how many photos you've added. Tick it alone for a **Favorites-only slideshow**, or with other categories to mix your favorites in. With no favorites yet, it shows other photos as if nothing were ticked.
 - Favorite photos keep their credit, location and links, and the credit reads "♥ Favorites · Nature" (or whichever category the photo came from).
 - Showing favorites costs no Unsplash API requests. Only each photo's details are kept (up to 1,000), in `~/Library/Application Support/Nature Frames/favorites.json`; the images still come from Unsplash. Offline, favorites with a copy in the cache still play.

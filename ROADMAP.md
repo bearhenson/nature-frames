@@ -32,7 +32,8 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [ ] A friendly first-run screen for adding an access key, replacing the hidden Settings field
 
 ## 🖼️ Milestone 2: The slideshow
-- [ ] Pause and resume (Space bar)
+- [x] Pause and resume (Space bar), with a Paused / Resuming badge
+- [x] Double-click a photo to favorite it, with an Instagram-style heart
 - [x] Favorite a photo (♥) and a "Favorites only" slideshow
 - [ ] Arrow keys on every display at once, not only the one in front
 - [ ] Optional clock or date in a corner
