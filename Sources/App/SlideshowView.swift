@@ -374,6 +374,8 @@ final class SlideshowView: NSView {
     private let gear: PillButton
     private let saveButton: PillButton
     private let heartButton: PillButton
+    /// Pause / Play, for those who don't know about the Space bar.
+    private let pauseButton: PillButton
     private let saveNote = NSTextField(labelWithString: "")
     private let saveNotePill = NSView()
     private var saving = false
@@ -416,6 +418,7 @@ final class SlideshowView: NSView {
         saveButton = PillButton(symbol: "arrow.down.to.line", size: 14 * s,
                                 accessibility: "Save this photo to Downloads")
         heartButton = PillButton(symbol: "heart", size: 14 * s, accessibility: "Add to Favorites")
+        pauseButton = PillButton(symbol: "pause.fill", size: 14 * s, accessibility: "Pause")
         super.init(frame: frame)
 
         wantsLayer = true
@@ -474,6 +477,8 @@ final class SlideshowView: NSView {
         saveButton.toolTip = "Save this photo to Downloads"
         heartButton.action = { [weak self] in self?.toggleFavorite() }
         heartButton.toolTip = "Add to Favorites (L)"
+        pauseButton.action = { [weak self] in self?.togglePause() }
+        pauseButton.toolTip = "Pause (Space)"
 
         let topRow = NSStackView(views: [hintPill, gear])
         topRow.spacing = 12 * s
@@ -487,6 +492,7 @@ final class SlideshowView: NSView {
         chrome.addArrangedSubview(topRow)
         chrome.addArrangedSubview(saveRow)
         chrome.addArrangedSubview(heartButton)
+        chrome.addArrangedSubview(pauseButton)
         chrome.alphaValue = 0
         chrome.translatesAutoresizingMaskIntoConstraints = false
         addSubview(chrome)
@@ -946,6 +952,7 @@ final class SlideshowView: NSView {
         driftLength = max(0, driftLength - (CACurrentMediaTime() - driftStarted))
         showBadge(symbol: "pause.fill", text: "Paused")
         setPausedPill(visible: true)
+        updatePauseButton()
     }
 
     /// Space again: carry on from where the photo stopped.
@@ -955,7 +962,13 @@ final class SlideshowView: NSView {
         startDrift(on: front, from: front.transform, duration: max(driftLength, 1))
         showBadge(symbol: "play.fill", text: "Resuming")
         setPausedPill(visible: false)
+        updatePauseButton()
         scheduleAdvance()
+    }
+
+    private func updatePauseButton() {
+        pauseButton.setSymbol(paused ? "play.fill" : "pause.fill", accessibility: paused ? "Play" : "Pause")
+        pauseButton.toolTip = paused ? "Play (Space)" : "Pause (Space)"
     }
 
     /// The badge in the middle of the screen: pops in, then fades away.
