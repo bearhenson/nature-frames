@@ -33,11 +33,12 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
   Clicking a link opens it in your default browser and closes the slideshow.
 
 ### Best-guess locations
-- About 4 in 10 Unsplash photos come with no location. For those, Nature Frames can ask Claude (Anthropic's AI, using the small, fast Haiku model) to look at the photo and guess where it was taken.
+- About 4 in 10 Unsplash photos come with no location. For those, the credit offers **"Guess where this was taken"**. Click it and Nature Frames asks Claude (Anthropic's AI, using the small, fast Haiku model) to look at the photo and guess.
+- **Only when you click.** Nothing is ever sent to Anthropic automatically, so you decide what your API key spends. While it looks, the line reads "Looking at the photo for clues…".
 - A guess is marked clearly: **"? Best guess: Lofoten, Norway · no location given"**, with a question-mark icon instead of the map pin. It still opens Google Maps, and hovering over it explains that the photographer gave no location. Saved notes say "best guess" too.
-- It only guesses when reasonably confident. Close-ups, skies, animals and scenery that could be anywhere get no location line.
-- Each photo is asked about once, and the answer is kept, so browsing back costs nothing.
-- It needs an Anthropic API key: add `ANTHROPIC_API_KEY=...` to the project's `.env` file (see `.env.example`); you can get a key at console.anthropic.com. Each guess costs a fraction of a cent. Without a key, nothing is guessed and everything else works as before.
+- It only guesses when reasonably confident. For close-ups, skies, animals and scenery that could be anywhere, the line reads "Claude couldn't tell from the photo".
+- Each answer is kept, so a photo is never paid for twice, and browsing back costs nothing. If a lookup fails (offline or busy), you can click to try again.
+- It needs an Anthropic API key: add `ANTHROPIC_API_KEY=...` to the project's `.env` file (see `.env.example`); you can get a key at console.anthropic.com. Each guess costs a fraction of a cent. Without a key, the link doesn't appear and everything else works as before.
 
 ### Saving a photo
 - **The save button** (⤓, just below the ⚙︎ gear) appears with the other controls when the mouse moves. One click saves the photo on screen to **Downloads › Nature Frames**, and the slideshow keeps playing.

@@ -1,11 +1,14 @@
 // A best guess at where a photo was taken, for photos whose photographer
-// gave no location. Claude (Haiku, the small fast model) looks at the photo
-// and its title, and answers only when it's reasonably sure; a close-up of a
-// flower or a starry sky gets no guess.
+// gave no location. Only when the viewer asks (the "Guess where this was
+// taken" link in the credit): nothing is ever sent automatically, so the
+// viewer controls what the Anthropic API costs. Claude (Haiku, the small fast
+// model) looks at the photo and its title, and answers only when it's
+// reasonably sure; a close-up of a flower or a starry sky gets no guess.
 //
-// Each photo is asked about once: answers (including "no guess") are kept in
-// ~/Library/Caches/Nature Frames/guesses.json. Needs ANTHROPIC_API_KEY in the
-// project's .env; without it, nothing is guessed.
+// Answers (including "no guess") are kept in
+// ~/Library/Caches/Nature Frames/guesses.json, so a photo is never paid for
+// twice. Needs ANTHROPIC_API_KEY in the project's .env; without it, the link
+// doesn't appear.
 
 import Foundation
 
@@ -16,9 +19,21 @@ final class LocationGuesser {
         let place: String
     }
 
-    /// Posted on the main thread with the photo id as `object` when a new
-    /// guess arrives, so a credit already on screen can add it.
+    /// Posted on the main thread with the photo id as `object` when a
+    /// photo's guess starts, arrives or fails, so the credit can update.
     static let guessed = Notification.Name("NatureFramesLocationGuessed")
+
+    /// What the credit shows for a photo with no location.
+    enum State {
+        case unavailable          // no Anthropic key: show nothing
+        case canAsk               // offer "Guess where this was taken"
+        case asking
+        case guessed(UPhoto.Location)
+        case noGuess              // asked; Claude couldn't tell
+        case failed(String)       // asked; it didn't work (can try again)
+    }
+
+    private var failures: [String: String] = [:]   // photo id -> why the last try failed
 
     private let model = "claude-haiku-5-5"
     private var answers: [String: Guess?] = [:]      // photo id -> guess, or nil for "no guess"
@@ -50,12 +65,26 @@ final class LocationGuesser {
         return UPhoto.Location(guessed: g.place)
     }
 
+    /// The state for a photo with no location (nil if it has one).
+    func state(for photo: UPhoto) -> State? {
+        guard photo.location == nil else { return nil }
+        if let answer = answers[photo.id] {
+            return answer.map { .guessed(UPhoto.Location(guessed: $0.place)) } ?? .noGuess
+        }
+        if asking.contains(photo.id) { return .asking }
+        if let why = failures[photo.id] { return .failed(why) }
+        if disabled { return .failed("the Anthropic key wasn't accepted") }
+        return key == nil ? .unavailable : .canAsk
+    }
+
     /// Asks Claude about a photo with no location, unless it was asked before.
-    /// Call on the main thread.
+    /// Only call this when the viewer asked. Call on the main thread.
     func request(_ photo: UPhoto) {
         guard photo.location == nil, answers[photo.id] == nil, !asking.contains(photo.id),
               !disabled, let key, let body = requestBody(photo) else { return }
         asking.insert(photo.id)
+        failures[photo.id] = nil
+        NotificationCenter.default.post(name: Self.guessed, object: photo.id)
 
         var req = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
         req.httpMethod = "POST"
@@ -75,12 +104,14 @@ final class LocationGuesser {
                     // Keep the answer, even "no guess", so the photo isn't asked about again.
                     self.answers[photo.id] = .some(result)
                     self.save()
-                    if result != nil { NotificationCenter.default.post(name: Self.guessed, object: photo.id) }
                 case 401, 403:
                     self.disabled = true   // bad key: stop asking until the next launch
+                case 0:
+                    self.failures[photo.id] = "couldn't reach Claude"
                 default:
-                    break                  // busy or offline: try again another time
+                    self.failures[photo.id] = "Claude was busy"
                 }
+                NotificationCenter.default.post(name: Self.guessed, object: photo.id)
             }
         }.resume()
     }

@@ -203,6 +203,7 @@ final class TextLink: NSView {
 
 final class CreditView: NSView {
     var onOpen: ((URL) -> Void)?
+    var onGuess: ((UPhoto) -> Void)?
     let stack = NSStackView()
     private let linkRow = NSStackView()
     private let scale: CGFloat
@@ -261,8 +262,39 @@ final class CreditView: NSView {
         var lastLine: NSView = byline
 
         // Where it was taken, opening Google Maps (shown with the credit).
-        // With no location given, a best guess (LocationGuesser), clearly marked.
-        if let place = photo.location ?? LocationGuesser.shared.guess(for: photo), let maps = place.mapsURL {
+        // With no location given: the viewer can ask for a best guess
+        // (LocationGuesser), which is then clearly marked as a guess.
+        let guessState = LocationGuesser.shared.state(for: photo)
+        var guessLine: NSView?
+        switch guessState {
+        case .canAsk?, .failed?:
+            var text = "Guess where this was taken"
+            if case .failed(let why)? = guessState { text = "No guess: \(why) · try again" }
+            let ask = TextLink(symbol: "questionmark.circle", text: text,
+                               font: .systemFont(ofSize: 15 * s, weight: .regular),
+                               accessibility: "No location given. Ask Claude for a best guess")
+            ask.toolTip = "The photographer gave no location. Click to ask Claude (Anthropic's AI) "
+                + "for a best guess from the photo. Each guess uses your Anthropic API key "
+                + "and costs a fraction of a cent; nothing is sent unless you click."
+            ask.action = { [weak self] in self?.onGuess?(photo) }
+            guessLine = ask
+        case .asking?:
+            guessLine = Style.label(Style.text("Looking at the photo for clues…",
+                                               font: .systemFont(ofSize: 15 * s, weight: .regular), alpha: 0.75))
+        case .noGuess?:
+            guessLine = Style.label(Style.text("No location given · Claude couldn't tell from the photo",
+                                               font: .systemFont(ofSize: 15 * s, weight: .regular), alpha: 0.7))
+        default:
+            break
+        }
+        if let guessLine {
+            stack.addArrangedSubview(guessLine)
+            stack.setCustomSpacing(8 * s, after: byline)
+            lastLine = guessLine
+        }
+        var place = photo.location
+        if case .guessed(let g)? = guessState { place = g }
+        if let place, let maps = place.mapsURL {
             let text = place.guessed ? "Best guess: \(place.name) · no location given" : place.name
             let link = TextLink(symbol: place.guessed ? "questionmark.circle" : "mappin.and.ellipse", text: text,
                                 font: .systemFont(ofSize: 15 * s, weight: .regular),
@@ -393,6 +425,8 @@ final class SlideshowView: NSView {
         credit.autoresizingMask = [.width, .height]
         credit.alphaValue = 0
         addSubview(credit)
+        // "Guess where this was taken": asks only on this click.
+        credit.onGuess = { photo in LocationGuesser.shared.request(photo) }
 
         // Top-right: close hint and settings gear, with the save button below.
         func pill(_ label: NSTextField, into p: NSView) {
@@ -460,6 +494,7 @@ final class SlideshowView: NSView {
         nc.addObserver(forName: LocationGuesser.guessed, object: nil, queue: .main) { [weak self] note in
             guard let self, let photo = self.current?.photo, photo.id == note.object as? String else { return }
             self.credit.show(photo)
+            self.activateControls()   // keep the credit up so the answer is seen
         }
         nc.addObserver(forName: Settings.topicsChanged, object: nil, queue: .main) { [weak self] _ in
             self?.switchCategories()
