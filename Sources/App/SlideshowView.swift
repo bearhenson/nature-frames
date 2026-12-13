@@ -381,6 +381,9 @@ final class SlideshowView: NSView {
     private var saving = false
     private var saveNoteWork: DispatchWorkItem?
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
+    /// The optional clock in the bottom-right corner (Settings › Clock).
+    private let clockLabel = NSTextField(labelWithString: "")
+    private var clockTimer: Timer?
     /// The big heart that pops up on a double-click (as on Instagram).
     private let heartLayer = CALayer()
     /// The "Paused" / "Resuming" badge in the middle of the screen.
@@ -503,6 +506,10 @@ final class SlideshowView: NSView {
         statusLabel.isHidden = true
         addSubview(statusLabel)
 
+        clockLabel.alignment = .right
+        clockLabel.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(clockLabel)
+
         // The double-click heart and the pause badge sit above the photo.
         for l in [heartLayer, badgeLayer] {
             l.opacity = 0
@@ -540,7 +547,10 @@ final class SlideshowView: NSView {
             statusLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
             statusLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
             statusLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 620 * s),
+            clockLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -64 * s),
+            clockLabel.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -54 * s),
         ])
+        updateClock()
 
         let nc = NotificationCenter.default
         nc.addObserver(forName: Settings.filterChanged, object: nil, queue: .main) { [weak self] _ in
@@ -554,6 +564,9 @@ final class SlideshowView: NSView {
             guard let self, let photo = self.current?.photo, photo.id == note.object as? String else { return }
             self.credit.show(photo)
             self.activateControls()   // keep the credit up so the answer is seen
+        }
+        nc.addObserver(forName: Settings.clockChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.updateClock()
         }
         nc.addObserver(forName: Settings.topicsChanged, object: nil, queue: .main) { [weak self] _ in
             self?.switchCategories()
@@ -599,6 +612,7 @@ final class SlideshowView: NSView {
         let scale = window?.backingScaleFactor ?? 2
         feed.target = CGSize(width: bounds.width * scale, height: bounds.height * scale)
         updateStatus()
+        updateClock()
         advance()
         flashHint()
         // NF_TEST_SAVE=1 shows the controls and presses Save on the first photo (for testing).
@@ -615,6 +629,8 @@ final class SlideshowView: NSView {
     }
 
     func stop() {
+        clockTimer?.invalidate()
+        clockTimer = nil
         running = false
         advanceTimer?.invalidate()
         advanceTimer = nil
@@ -915,6 +931,46 @@ final class SlideshowView: NSView {
         let p = convert(window.mouseLocationOutsideOfEventStream, from: nil)
         let creditRect = credit.convert(credit.stack.frame, to: self).insetBy(dx: -20, dy: -20)
         return creditRect.contains(p) || chrome.frame.insetBy(dx: -20, dy: -20).contains(p)
+    }
+
+    // MARK: Clock
+
+    private static let timeFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.timeStyle = .short
+        f.dateStyle = .none
+        return f
+    }()
+    private static let dateFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.setLocalizedDateFormatFromTemplate("EEEEMMMMd")
+        return f
+    }()
+
+    /// Shows (or hides) the clock and sets it to the minute; then wakes on
+    /// the next minute to do it again.
+    private func updateClock() {
+        clockTimer?.invalidate()
+        clockTimer = nil
+        let style = Settings.shared.clock
+        clockLabel.isHidden = style == .off
+        guard style != .off else { return }
+        let now = Date()
+        let text = NSMutableAttributedString(attributedString:
+            Style.text(Self.timeFormat.string(from: now), font: Style.serif(46 * s, .light), alpha: 0.92))
+        if style == .timeAndDate {
+            text.append(Style.text("\n" + Self.dateFormat.string(from: now),
+                                   font: .systemFont(ofSize: 15 * s, weight: .medium), alpha: 0.85, kern: 0.3))
+        }
+        let para = NSMutableParagraphStyle()
+        para.alignment = .right
+        text.addAttribute(.paragraphStyle, value: para, range: NSRange(location: 0, length: text.length))
+        clockLabel.attributedStringValue = text
+        let next = Calendar.current.nextDate(after: now, matching: DateComponents(second: 0),
+                                             matchingPolicy: .nextTime) ?? now.addingTimeInterval(60)
+        let t = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in self?.updateClock() }
+        RunLoop.main.add(t, forMode: .common)
+        clockTimer = t
     }
 
     // MARK: Drift, pause and resume
