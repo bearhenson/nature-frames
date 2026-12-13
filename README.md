@@ -12,7 +12,7 @@ Nothing is stored on your Mac. Every photo comes fresh from Unsplash.
 - **Full-screen photos on every display**, each screen showing a different photo.
 - **A slow drift and cross-fade** between photos.
 - **The photo comes first.** The title and photographer credit show for about 3 seconds, then fade away.
-- **Starts when the Mac is idle** (after 90 seconds by default). It stays out of the way when the screen is locked or asleep, when the Mac's own screen saver is running, or while a video is playing.
+- **Starts when the Mac is idle**, after the time you choose in Settings (1½ minutes at first). It stays out of the way when the screen is locked or asleep, when the Mac's own screen saver is running, or while a video is playing.
 - Keeps the display awake for 10 minutes, then lets the Mac's normal display sleep take over.
 
 ### Keyboard and mouse
@@ -26,6 +26,7 @@ Nothing is stored on your Mac. Every photo comes fresh from Unsplash.
 
 ### Settings (the ⚙︎ gear, top right)
 - **Time on each photo**: 5 seconds to 2 minutes. It applies right away.
+- **Start automatically**: how long the Mac must be idle before the slideshow starts, from 1 minute to 1 hour, or **Never**. It applies right away, with no restart.
 - **Categories**: any mix of Unsplash topics, such as Nature, Animals, Travel and Textures. With none checked, any photo can show.
 - **Filter**: Original, Ansel Adams (dramatic black and white), Sepia, Moody, Faded Film and Vintage. It applies right away.
 - Esc or Done closes Settings.
@@ -44,11 +45,9 @@ You need macOS 14 or later and the Xcode Command Line Tools (`xcode-select --ins
    `.env` is in `.gitignore`, so the key never goes to GitHub.
 3. **Build and install:**
    ```
-   ./install.sh          # starts after 90 seconds idle
-   ./install.sh 300      # starts after 5 minutes idle
-   ./install.sh 0        # never starts by itself; open it from Applications
+   ./install.sh
    ```
-   This puts **Nature Frames** in `/Applications` and adds a small background helper that opens it when the Mac is idle.
+   This puts **Nature Frames** in `/Applications` and adds a small background helper that opens it when the Mac is idle. Change the idle time any time in Settings → **Start automatically**. (You can also set it in seconds when installing, such as `./install.sh 300`, or `./install.sh 0` for never.)
 
 To remove everything: `./uninstall.sh`
 

@@ -20,11 +20,11 @@ The owner isn't a Swift developer. So:
 ## Map
 - `Sources/App/main.swift`: app setup, one borderless window per display at screen-saver level, keeping the display awake, quitting when the Mac locks or sleeps
 - `Sources/App/SlideshowView.swift`: the slideshow (drift and cross-fade, credit, links, hint, gear, arrow-key history, keyboard and mouse)
-- `Sources/App/SettingsPanel.swift`: the Settings panel (duration, categories, filter). The access key field is hidden behind `SettingsPanel.showKeyField`
+- `Sources/App/SettingsPanel.swift`: the Settings panel (duration, idle start, categories, filter). The access key field is hidden behind `SettingsPanel.showKeyField`
 - `Sources/App/Settings.swift`: saved settings (`UserDefaults`, domain `local.natureframes`) and the photo filters (Core Image)
 - `Sources/App/Feed.swift`: the photo stream shared by all screens: fetches batches by topic, preloads images, handles rate limits and offline
 - `Sources/App/Unsplash.swift`: Unsplash API client, access key loading, topic list and cache
-- `Sources/Watcher/main.swift`: the idle helper (`natureframes-idle`), run by a LaunchAgent
+- `Sources/Watcher/main.swift`: the idle helper (`natureframes-idle`), run by a LaunchAgent. It re-reads `IdleSeconds` from the app's preferences every 5 seconds, so the Settings choice applies without a restart (0 = never)
 - `build.sh`, `install.sh`, `uninstall.sh`: build into `build/`, install to `/Applications` plus the LaunchAgent `local.natureframes.idle`, remove everything
 - `saver-legacy/`: an earlier `.saver` screen saver version that used downloaded photos. Not built; kept in case we return to a true screen saver
 

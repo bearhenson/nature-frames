@@ -39,6 +39,19 @@ final class Settings {
         set { d.set(newValue, forKey: "Topics"); post(Self.topicsChanged) }
     }
 
+    /// Seconds the Mac must be idle before the slideshow starts by itself;
+    /// 0 means never. Read by the natureframes-idle helper.
+    var idleSeconds: Double {
+        get { d.object(forKey: "IdleSeconds") == nil ? 90 : d.double(forKey: "IdleSeconds") }
+        set { d.set(newValue, forKey: "IdleSeconds"); d.synchronize() }
+    }
+
+    static let idleChoices: [(seconds: Double, title: String)] = [
+        (60, "1 minute"), (90, "1½ minutes"), (120, "2 minutes"), (180, "3 minutes"),
+        (300, "5 minutes"), (600, "10 minutes"), (900, "15 minutes"), (1200, "20 minutes"),
+        (1800, "30 minutes"), (2700, "45 minutes"), (3600, "1 hour"), (0, "Never"),
+    ]
+
     var filter: PhotoFilter {
         get { PhotoFilter(rawValue: d.string(forKey: "Filter") ?? "") ?? .original }
         set { d.set(newValue.rawValue, forKey: "Filter"); post(Self.filterChanged) }

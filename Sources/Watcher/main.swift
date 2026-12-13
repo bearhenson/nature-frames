@@ -1,7 +1,12 @@
 // natureframes-idle: runs in the background (as a LaunchAgent) and opens
-// Nature Frames.app once the Mac has been idle for IDLE_SECONDS.
+// Nature Frames.app once the Mac has been idle long enough.
 //
 // Usage: natureframes-idle /path/to/Nature\ Frames.app [IDLE_SECONDS]
+//
+// The idle time comes from the app's settings ("IdleSeconds" in the
+// local.natureframes preferences, set in the app's Settings panel), read
+// fresh every few seconds. IDLE_SECONDS is used only if that isn't set.
+// 0 means never start automatically.
 //
 // It does not start the slideshow when the screen is locked or asleep,
 // while the system screen saver is running, or while another app is keeping
@@ -17,10 +22,20 @@ guard args.count >= 2 else {
     exit(2)
 }
 let appURL = URL(fileURLWithPath: args[1])
-let idleSeconds = args.count >= 3 ? (Double(args[2]) ?? 90) : 90
+let fallbackIdleSeconds = args.count >= 3 ? (Double(args[2]) ?? 90) : 90
 let appBundleID = Bundle(url: appURL)?.bundleIdentifier ?? "local.natureframes"
 
 var fired = false
+
+/// The idle time chosen in Settings, re-read so changes apply without a restart.
+@Sendable func idleSeconds() -> Double {
+    let domain = "local.natureframes" as CFString
+    CFPreferencesAppSynchronize(domain)
+    if let n = CFPreferencesCopyAppValue("IdleSeconds" as CFString, domain) as? NSNumber {
+        return n.doubleValue
+    }
+    return fallbackIdleSeconds
+}
 
 @Sendable func secondsIdle() -> Double {
     let anyEvent = CGEventType(rawValue: ~0)!
@@ -44,8 +59,10 @@ var fired = false
 }
 
 func tick() {
+    let wait = idleSeconds()
+    guard wait > 0 else { fired = false; return }  // "Never"
     let idle = secondsIdle()
-    if idle < idleSeconds {
+    if idle < wait {
         fired = false
         return
     }

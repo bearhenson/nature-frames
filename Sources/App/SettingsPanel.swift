@@ -1,5 +1,5 @@
 // The Settings panel, shown over the slideshow from the gear button:
-// photo duration, Unsplash categories (topics) and photo filter.
+// photo duration, idle start time, Unsplash categories (topics) and photo filter.
 // The access key field is hidden for now (see `showKeyField`); the key comes
 // from the project's .env file.
 
@@ -15,6 +15,8 @@ final class SettingsPanel: NSVisualEffectView {
     private let s: CGFloat
     private let durationSlider = NSSlider()
     private let durationValue = NSTextField(labelWithString: "")
+    private let idlePopup = NSPopUpButton()
+    private var idleValues: [Double] = []
     private let topicsBox = NSStackView()
     private var topicChecks: [(slug: String, button: NSButton)] = []
     private let filterControl: NSSegmentedControl
@@ -101,6 +103,24 @@ final class SettingsPanel: NSVisualEffectView {
         durRow.spacing = 14 * s
         stack.addArrangedSubview(durRow)
         stack.setCustomSpacing(20 * s, after: durRow)
+
+        // Idle start
+        stack.addArrangedSubview(header("Start automatically", "after the Mac is idle for"))
+        var choices = Settings.idleChoices
+        let current = Settings.shared.idleSeconds
+        if !choices.contains(where: { $0.seconds == current }) {
+            // A custom time (from ./install.sh) stays selectable.
+            let title = current < 60 ? "\(Int(current)) seconds" : "\(Int(current / 60)) min \(Int(current) % 60) s"
+            choices.insert((current, title), at: choices.firstIndex { $0.seconds == 0 || $0.seconds > current } ?? 0)
+        }
+        idleValues = choices.map(\.seconds)
+        idlePopup.addItems(withTitles: choices.map(\.title))
+        idlePopup.selectItem(at: idleValues.firstIndex(of: current) ?? 1)
+        idlePopup.font = .systemFont(ofSize: 13 * s)
+        idlePopup.target = self
+        idlePopup.action = #selector(idleChanged)
+        stack.addArrangedSubview(idlePopup)
+        stack.setCustomSpacing(20 * s, after: idlePopup)
 
         // Categories
         stack.addArrangedSubview(header("Categories", "Unsplash topics · none checked shows any photo"))
@@ -203,6 +223,11 @@ final class SettingsPanel: NSVisualEffectView {
         durationSlider.doubleValue = v
         updateDurationLabel()
         Settings.shared.duration = v
+    }
+
+    @objc private func idleChanged() {
+        let i = idlePopup.indexOfSelectedItem
+        if idleValues.indices.contains(i) { Settings.shared.idleSeconds = idleValues[i] }
     }
 
     @objc private func filterChanged() {

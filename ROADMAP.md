@@ -12,6 +12,7 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] ← and → for the previous and next photo
 - [x] Only Esc ends the slideshow, with an on-screen hint
 - [x] The access key field is hidden from Settings (the key comes from `.env`)
+- [x] Idle time before it starts, in Settings (1 minute to 1 hour, or Never)
 
 ## 🎯 Milestone 1: Easier to share
 - [ ] Apply for Unsplash **production** access (higher rate limit) once the app is ready to share
@@ -20,7 +21,7 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [ ] A friendly first-run screen for adding an access key, replacing the hidden Settings field
 
 ## 🖼️ Milestone 2: The slideshow
-- [ ] Idle time and "keep the display awake" minutes in Settings
+- [ ] "Keep the display awake" minutes in Settings
 - [ ] Pause and resume (Space bar)
 - [ ] Favorite a photo (♥) and a "Favorites only" slideshow
 - [ ] Arrow keys on every display at once, not only the one in front
