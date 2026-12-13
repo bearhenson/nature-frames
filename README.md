@@ -24,6 +24,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - It takes about 150 to 250 MB, in `~/Library/Caches/Nature Frames`. The oldest photos drop out as new ones are added, macOS may clear it if disk space runs low, and `./uninstall.sh` removes it.
 
 ### Keyboard and mouse
+- **L** adds the photo on screen to Favorites, or removes it.
 - **← and →** go to the previous and next photo. The last 12 photos on each screen are kept for going back.
 - **Esc** is the only key that ends the slideshow. A hint in the top-right corner says so when the slideshow starts and whenever the controls are showing.
 - **Move the mouse** (or click, or press another key) to bring back the credit and the links:
@@ -47,11 +48,18 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - Saving lets Unsplash know about the download, as their guidelines ask, which credits the photographer.
 - The first time, macOS may ask whether Nature Frames can use your Downloads folder. The slideshow steps aside so you can answer.
 
+### Favorites (♥)
+- **The heart button** (♥, below the save button) adds the photo on screen to your **Favorites**, and fills in red. Click it again to remove the photo. Pressing **L** does the same.
+- In Settings, **♥ Favorites** is the first category, with how many photos you've added. Tick it alone for a **Favorites-only slideshow**, or with other categories to mix your favorites in. With no favorites yet, it shows other photos as if nothing were ticked.
+- Favorite photos keep their credit, location and links, and the credit reads "♥ Favorites · Nature" (or whichever category the photo came from).
+- Showing favorites costs no Unsplash API requests. Only each photo's details are kept (up to 1,000), in `~/Library/Application Support/Nature Frames/favorites.json`; the images still come from Unsplash. Offline, favorites with a copy in the cache still play.
+- The website version keeps its own Favorites in each browser.
+
 ### Settings (the ⚙︎ gear, top right)
 - **Time on each photo**: 10, 15 or 20 seconds, then every 30 seconds up to 5 minutes, every minute up to 10 minutes, and every 5 minutes up to 30 minutes. The slider snaps to each step, and the change applies right away.
 - **Start automatically**: how long the Mac must be idle before the slideshow starts, from 1 minute to 1 hour, or **Never**. It applies right away, with no restart.
 - **Play for**: how long the slideshow plays before the Mac's screen saver (or display sleep) takes over, from 5 minutes to 4 hours, or **Until I press Esc**. It counts from when the slideshow started and applies right away.
-- **Categories**: any mix of Unsplash topics, such as Nature, Animals, Travel and Textures, plus **NASA**: photos from NASA's own Unsplash account (astronauts, planets, rocket launches), with a "More NASA photos" link to it. Photos from all the chosen categories are mixed together from the first photo on, each category taking its turn in a shuffled order. The slideshow switches as soon as you tick a box. With none checked, any photo can show.
+- **Categories**: **♥ Favorites** (see [Favorites](#favorites-)), and any mix of Unsplash topics, such as Nature, Animals, Travel and Textures, plus **NASA**: photos from NASA's own Unsplash account (astronauts, planets, rocket launches), with a "More NASA photos" link to it. Photos from all the chosen categories are mixed together from the first photo on, each category taking its turn in a shuffled order. The slideshow switches as soon as you tick a box. With none checked, any photo can show.
 - **Transition**: how one photo gives way to the next: **Cross-fade**, **Fade to Black**, **Slide** (the new photo slides in over the old one), **Push** (the new photo pushes the old one off the screen) or **Zoom** (the new photo settles in from slightly larger). Going back with ← makes Slide and Push come from the left.
 - **Filter**: Original, Ansel Adams (dramatic black and white), Sepia, Moody, Faded Film and Vintage. It applies right away.
 - Esc or Done closes Settings.

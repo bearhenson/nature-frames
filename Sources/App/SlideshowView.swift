@@ -87,11 +87,13 @@ final class PillButton: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    /// Changes a round button's icon (the save button shows a check when done).
-    func setSymbol(_ name: String, accessibility: String) {
+    /// Changes a round button's icon (the save button shows a check when
+    /// done; the heart fills in red for a favorite).
+    func setSymbol(_ name: String, accessibility: String, tint: NSColor = .white) {
         let cfg = NSImage.SymbolConfiguration(pointSize: size * 1.25, weight: .medium)
         icon?.image = NSImage(systemSymbolName: name, accessibilityDescription: accessibility)?
             .withSymbolConfiguration(cfg)
+        icon?.contentTintColor = tint
         setAccessibilityLabel(accessibility)
     }
 
@@ -249,7 +251,9 @@ final class CreditView: NSView {
         let topicSlug = photo.sourceTopic ?? photo.topicSlugs.first { selected.contains($0) } ?? photo.topicSlugs.first
         let topicTitle = topicSlug.flatMap { TopicStore.shared.title(for: $0) }
 
-        let kicker = Style.label(Style.text((topicTitle ?? "Unsplash").uppercased(),
+        var kickerText = topicTitle ?? "Unsplash"
+        if photo.fromFavorites { kickerText = topicTitle.map { "♥ Favorites · \($0)" } ?? "♥ Favorites" }
+        let kicker = Style.label(Style.text(kickerText.uppercased(),
                                             font: .systemFont(ofSize: 12 * s, weight: .semibold),
                                             alpha: 0.75, kern: 2.4 * s))
         let title = Style.label(Style.text(photo.title, font: Style.serif(34 * s, .regular)))
@@ -369,6 +373,7 @@ final class SlideshowView: NSView {
     private let chrome = NSStackView()
     private let gear: PillButton
     private let saveButton: PillButton
+    private let heartButton: PillButton
     private let saveNote = NSTextField(labelWithString: "")
     private let saveNotePill = NSView()
     private var saving = false
@@ -397,6 +402,7 @@ final class SlideshowView: NSView {
         gear = PillButton(symbol: "gearshape", size: 14 * s, accessibility: "Settings")
         saveButton = PillButton(symbol: "arrow.down.to.line", size: 14 * s,
                                 accessibility: "Save this photo to Downloads")
+        heartButton = PillButton(symbol: "heart", size: 14 * s, accessibility: "Add to Favorites")
         super.init(frame: frame)
 
         wantsLayer = true
@@ -443,7 +449,7 @@ final class SlideshowView: NSView {
                 label.bottomAnchor.constraint(equalTo: p.bottomAnchor, constant: -6 * s),
             ])
         }
-        let hint = Style.label(Style.text("Press Esc to exit   ·   ← → previous / next photo",
+        let hint = Style.label(Style.text("Press Esc to exit   ·   ← → previous / next photo   ·   L ♥ favorite",
                                           font: .systemFont(ofSize: 12 * s, weight: .regular), alpha: 0.85))
         let hintPill = NSView()
         pill(hint, into: hintPill)
@@ -453,6 +459,8 @@ final class SlideshowView: NSView {
         gear.toolTip = "Settings"
         saveButton.action = { [weak self] in self?.saveCurrent() }
         saveButton.toolTip = "Save this photo to Downloads"
+        heartButton.action = { [weak self] in self?.toggleFavorite() }
+        heartButton.toolTip = "Add to Favorites (L)"
 
         let topRow = NSStackView(views: [hintPill, gear])
         topRow.spacing = 12 * s
@@ -465,6 +473,7 @@ final class SlideshowView: NSView {
         chrome.spacing = 12 * s
         chrome.addArrangedSubview(topRow)
         chrome.addArrangedSubview(saveRow)
+        chrome.addArrangedSubview(heartButton)
         chrome.alphaValue = 0
         chrome.translatesAutoresizingMaskIntoConstraints = false
         addSubview(chrome)
@@ -501,6 +510,9 @@ final class SlideshowView: NSView {
         }
         nc.addObserver(forName: Feed.statusChanged, object: feed, queue: .main) { [weak self] _ in
             self?.updateStatus()
+        }
+        nc.addObserver(forName: Favorites.changed, object: nil, queue: .main) { [weak self] _ in
+            self?.updateHeart()
         }
     }
 
@@ -627,6 +639,7 @@ final class SlideshowView: NSView {
     private func present(_ item: Feed.Item, _ image: CGImage, backward: Bool = false) {
         current = item
         updateStatus()
+        updateHeart()
         let incoming = back
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -890,6 +903,26 @@ final class SlideshowView: NSView {
         }
     }
 
+    // MARK: Favorites
+
+    /// Adds the photo on screen to Favorites, or removes it (♥ button or L).
+    private func toggleFavorite() {
+        guard let photo = current?.photo else { return }
+        activateControls()
+        let on = Favorites.shared.toggle(photo)
+        let n = Favorites.shared.count
+        showSaveNote(on ? "Added to Favorites · \(n) \(n == 1 ? "photo" : "photos")" : "Removed from Favorites", for: 3)
+    }
+
+    /// The heart is filled in when the photo on screen is a favorite.
+    private func updateHeart() {
+        let on = current.map { Favorites.shared.contains($0.photo.id) } ?? false
+        heartButton.setSymbol(on ? "heart.fill" : "heart",
+                              accessibility: on ? "Remove from Favorites" : "Add to Favorites",
+                              tint: on ? NSColor(srgbRed: 1, green: 0.35, blue: 0.43, alpha: 1) : .white)
+        heartButton.toolTip = on ? "Remove from Favorites (L)" : "Add to Favorites (L)"
+    }
+
     /// The small note beside the save button; `seconds` nil keeps it up.
     private func showSaveNote(_ text: String, for seconds: TimeInterval?) {
         saveNoteWork?.cancel()
@@ -967,7 +1000,8 @@ final class SlideshowView: NSView {
         case Key.esc: onDismiss?()
         case Key.left: goBack()
         case Key.right: advance()
-        default: activateControls()
+        default:
+            if event.charactersIgnoringModifiers?.lowercased() == "l" { toggleFavorite() } else { activateControls() }
         }
     }
 

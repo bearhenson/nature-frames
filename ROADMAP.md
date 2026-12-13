@@ -33,7 +33,7 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 
 ## 🖼️ Milestone 2: The slideshow
 - [ ] Pause and resume (Space bar)
-- [ ] Favorite a photo (♥) and a "Favorites only" slideshow
+- [x] Favorite a photo (♥) and a "Favorites only" slideshow
 - [ ] Arrow keys on every display at once, not only the one in front
 - [ ] Optional clock or date in a corner
 

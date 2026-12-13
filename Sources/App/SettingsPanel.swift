@@ -159,7 +159,7 @@ final class SettingsPanel: NSVisualEffectView {
         stack.setCustomSpacing(20 * s, after: timing)
 
         // Categories
-        stack.addArrangedSubview(header("Categories", "Unsplash topics · none checked shows any photo"))
+        stack.addArrangedSubview(header("Categories", "Unsplash topics · ♥ Favorites: photos you loved · none checked shows any photo"))
         topicsBox.orientation = .vertical
         topicsBox.alignment = .leading
         stack.addArrangedSubview(topicsBox)
@@ -235,8 +235,16 @@ final class SettingsPanel: NSVisualEffectView {
         grid.rowSpacing = 7 * s
         grid.columnSpacing = 14 * s
         var row: [NSView] = []
-        for t in topics.sorted(by: { $0.title < $1.title }) {
+        // Favorites first, then the Unsplash topics A to Z.
+        let n = Favorites.shared.count
+        let favorites = Topic(id: Favorites.slug, slug: Favorites.slug,
+                              title: n == 0 ? "♥ Favorites (none yet)" : "♥ Favorites (\(n))")
+        for t in [favorites] + topics.sorted(by: { $0.title < $1.title }) {
             let b = NSButton(checkboxWithTitle: t.title, target: self, action: #selector(topicsChanged))
+            if t.slug == Favorites.slug {
+                b.toolTip = n == 0 ? "Click ♥ on a photo (or press L) to add it to Favorites"
+                                   : "Show the photos you added with ♥"
+            }
             b.state = selected.contains(t.slug) ? .on : .off
             b.font = .systemFont(ofSize: 12.5 * s)
             b.widthAnchor.constraint(equalToConstant: 138 * s).isActive = true
