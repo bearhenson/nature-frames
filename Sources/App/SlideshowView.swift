@@ -480,6 +480,9 @@ final class SlideshowView: NSView {
     private var driftStarted: CFTimeInterval = 0
     private var driftLength: CFTimeInterval = 0
     private var settingsPanel: SettingsPanel?
+    /// The view size the photo layers were last sized for (a panning photo
+    /// is wider than the screen, so layout leaves it alone otherwise).
+    private var laidOutSize = CGSize.zero
 
     private var current: Feed.Item?
     /// Photos already shown on this screen, for the arrow keys.
@@ -670,9 +673,12 @@ final class SlideshowView: NSView {
         photoLayer.frame = bounds
         // Set bounds/position, not frame: the photos carry a zoom transform,
         // and setting frame on a transformed layer would shrink it.
-        for l in [front, back] {
-            l.bounds = CGRect(origin: .zero, size: bounds.size)
-            l.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        if bounds.size != laidOutSize {
+            laidOutSize = bounds.size
+            for l in [front, back] {
+                l.bounds = CGRect(origin: .zero, size: bounds.size)
+                l.position = CGPoint(x: bounds.midX, y: bounds.midY)
+            }
         }
         shade.frame = bounds
         let mid = CGPoint(x: bounds.midX, y: bounds.midY)
@@ -801,31 +807,45 @@ final class SlideshowView: NSView {
         CATransaction.setDisableActions(true)
         incoming.removeAllAnimations()
         incoming.contents = image
-        incoming.transform = CATransform3DIdentity
-        incoming.bounds = CGRect(origin: .zero, size: bounds.size)
+        // On a portrait display, a wide photo is shown at full height and
+        // pans slowly from one side to the other, so the whole scene is seen
+        // (as on the website). Otherwise it fills the screen.
+        let imageAspect = CGFloat(image.width) / CGFloat(max(image.height, 1))
+        let screenAspect = bounds.width / max(bounds.height, 1)
+        let pans = screenAspect < 1 && imageAspect > screenAspect * 1.3
+        let width = pans ? min(bounds.height * imageAspect, bounds.width * 3) : bounds.width
+        let overflow = width - bounds.width
+        let direction: CGFloat = Bool.random() ? 1 : -1
+        let start = pans ? CATransform3DMakeTranslation(direction * overflow / 2, 0, 0) : CATransform3DIdentity
+        incoming.transform = start
+        incoming.bounds = CGRect(origin: .zero, size: CGSize(width: width, height: bounds.height))
         incoming.position = CGPoint(x: bounds.midX, y: bounds.midY)
         incoming.zPosition = 1
         front.zPosition = 0
         CATransaction.commit()
 
-        // Slow drift: a gentle zoom toward the photo's subject (smart drift),
-        // or toward a random point when nothing stands out.
-        let zoom: CGFloat = 1.08
-        var dx = CGFloat.random(in: -0.022...0.022) * bounds.width
-        var dy = CGFloat.random(in: -0.022...0.022) * bounds.height
-        if let focus = item.focus {
-            // Where the subject sits on screen, from the centre, with the
-            // photo filling the screen (some of it cropped away).
-            let fill = max(bounds.width / CGFloat(image.width), bounds.height / CGFloat(image.height))
-            let shown = CGSize(width: CGFloat(image.width) * fill, height: CGFloat(image.height) * fill)
-            let fx = max(-bounds.width / 2, min(bounds.width / 2, (focus.x - 0.5) * shown.width))
-            let fy = max(-bounds.height / 2, min(bounds.height / 2, (focus.y - 0.5) * shown.height))
-            // Zooming in about that point moves it no further than the edge
-            // of the zoomed photo, so no black edge can show.
-            dx = -fx * (zoom - 1) / zoom
-            dy = -fy * (zoom - 1) / zoom
+        if pans {
+            driftEnd = CATransform3DMakeTranslation(-direction * overflow / 2, 0, 0)
+        } else {
+            // Slow drift: a gentle zoom toward the photo's subject (smart drift),
+            // or toward a random point when nothing stands out.
+            let zoom: CGFloat = 1.08
+            var dx = CGFloat.random(in: -0.022...0.022) * bounds.width
+            var dy = CGFloat.random(in: -0.022...0.022) * bounds.height
+            if let focus = item.focus {
+                // Where the subject sits on screen, from the centre, with the
+                // photo filling the screen (some of it cropped away).
+                let fill = max(bounds.width / CGFloat(image.width), bounds.height / CGFloat(image.height))
+                let shown = CGSize(width: CGFloat(image.width) * fill, height: CGFloat(image.height) * fill)
+                let fx = max(-bounds.width / 2, min(bounds.width / 2, (focus.x - 0.5) * shown.width))
+                let fy = max(-bounds.height / 2, min(bounds.height / 2, (focus.y - 0.5) * shown.height))
+                // Zooming in about that point moves it no further than the edge
+                // of the zoomed photo, so no black edge can show.
+                dx = -fx * (zoom - 1) / zoom
+                dy = -fy * (zoom - 1) / zoom
+            }
+            driftEnd = CATransform3DTranslate(CATransform3DMakeScale(zoom, zoom, 1), dx, dy, 0)
         }
-        driftEnd = CATransform3DTranslate(CATransform3DMakeScale(zoom, zoom, 1), dx, dy, 0)
         let length = Settings.shared.duration + fade + 1
         if paused {
             // Paused (browsing with the arrow keys): the photo holds still
@@ -833,7 +853,7 @@ final class SlideshowView: NSView {
             driftStarted = CACurrentMediaTime()
             driftLength = length
         } else {
-            startDrift(on: incoming, from: CATransform3DIdentity, duration: length)
+            startDrift(on: incoming, from: start, duration: length)
         }
 
         let outgoing = front
