@@ -209,6 +209,8 @@ final class Feed {
 
     private func load(_ photo: UPhoto) {
         guard let url = photo.imageURL(filling: target) else { return }
+        // No location given? Ask for a best guess while the photo waits its turn.
+        LocationGuesser.shared.request(photo)
         loading += 1
         let gen = generation
         let cached = PhotoCache.shared.has(photo.id)

@@ -29,6 +29,13 @@ struct UPhoto {
         let name: String
         let latitude: Double?
         let longitude: Double?
+        /// True for a best guess (see LocationGuesser), not the photographer's own.
+        let guessed: Bool
+
+        /// A best guess; its map link searches for the place name.
+        init(guessed place: String) {
+            name = place; latitude = nil; longitude = nil; guessed = true
+        }
 
         /// Google Maps at the photo's coordinates, or a search for the place name.
         var mapsURL: URL? {
@@ -53,6 +60,7 @@ struct UPhoto {
             let picked = (full.count > 48 && !short.isEmpty) || full.isEmpty ? short : full
             guard !picked.isEmpty else { return nil }
             name = picked
+            guessed = false
             let pos = j["position"] as? [String: Any]
             let lat = pos?["latitude"] as? Double, lng = pos?["longitude"] as? Double
             // Unsplash sends 0,0 when there are no coordinates.
@@ -149,15 +157,20 @@ final class Unsplash {
             let k = s.trimmingCharacters(in: .whitespacesAndNewlines)
             if !k.isEmpty { return k }
         }
-        if let env = UserDefaults.standard.string(forKey: "EnvFile"),
-           let text = try? String(contentsOfFile: env, encoding: .utf8) {
-            for line in text.split(separator: "\n") {
-                let l = line.trimmingCharacters(in: .whitespaces)
-                if l.hasPrefix("UNSPLASH_ACCESS_KEY=") {
-                    let k = l.dropFirst("UNSPLASH_ACCESS_KEY=".count)
-                        .trimmingCharacters(in: CharacterSet(charactersIn: "\"' "))
-                    if !k.isEmpty { return k }
-                }
+        return Self.envValue("UNSPLASH_ACCESS_KEY")
+    }
+
+    /// A value such as UNSPLASH_ACCESS_KEY from the .env file install.sh
+    /// pointed us at.
+    static func envValue(_ name: String) -> String? {
+        guard let env = UserDefaults.standard.string(forKey: "EnvFile"),
+              let text = try? String(contentsOfFile: env, encoding: .utf8) else { return nil }
+        for line in text.split(separator: "\n") {
+            let l = line.trimmingCharacters(in: .whitespaces)
+            if l.hasPrefix(name + "=") {
+                let k = l.dropFirst(name.count + 1)
+                    .trimmingCharacters(in: CharacterSet(charactersIn: "\"' \r"))
+                if !k.isEmpty { return k }
             }
         }
         return nil

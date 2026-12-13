@@ -104,6 +104,9 @@ enum Saver {
         }
         if let place = photo.location, let maps = place.mapsURL {
             lines.append("- **Taken in:** [\(text(place.name))](\(maps.absoluteString)) (Google Maps)")
+        } else if let place = LocationGuesser.shared.guess(for: photo), let maps = place.mapsURL {
+            lines.append("- **Taken in (best guess):** [Probably \(text(place.name))](\(maps.absoluteString)) (Google Maps). "
+                         + "The photographer gave no location; Nature Frames guessed it from the photo, so it may be wrong.")
         }
         lines += [
             "- **License:** [Unsplash License](\(link("https://unsplash.com/license"))): free to use; credit appreciated",

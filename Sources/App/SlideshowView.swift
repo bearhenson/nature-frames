@@ -261,11 +261,17 @@ final class CreditView: NSView {
         var lastLine: NSView = byline
 
         // Where it was taken, opening Google Maps (shown with the credit).
-        if let place = photo.location, let maps = place.mapsURL {
-            let link = TextLink(symbol: "mappin.and.ellipse", text: place.name,
+        // With no location given, a best guess (LocationGuesser), clearly marked.
+        if let place = photo.location ?? LocationGuesser.shared.guess(for: photo), let maps = place.mapsURL {
+            let text = place.guessed ? "Best guess: \(place.name) · no location given" : place.name
+            let link = TextLink(symbol: place.guessed ? "questionmark.circle" : "mappin.and.ellipse", text: text,
                                 font: .systemFont(ofSize: 15 * s, weight: .regular),
-                                accessibility: "\(place.name), open in Google Maps")
-            link.toolTip = "Open in Google Maps"
+                                accessibility: place.guessed
+                                    ? "Best guess: \(place.name). The photographer gave no location. Open in Google Maps"
+                                    : "\(place.name), open in Google Maps")
+            link.toolTip = place.guessed
+                ? "The photographer gave no location. This is a best guess from looking at the photo. Open in Google Maps"
+                : "Open in Google Maps"
             link.action = { [weak self] in self?.onOpen?(maps) }
             stack.addArrangedSubview(link)
             stack.setCustomSpacing(8 * s, after: byline)
@@ -449,6 +455,11 @@ final class SlideshowView: NSView {
         }
         nc.addObserver(forName: Settings.changed, object: nil, queue: .main) { [weak self] _ in
             self?.scheduleAdvance()  // new duration takes effect now
+        }
+        // A best-guess location arrived for the photo on screen: add it to the credit.
+        nc.addObserver(forName: LocationGuesser.guessed, object: nil, queue: .main) { [weak self] note in
+            guard let self, let photo = self.current?.photo, photo.id == note.object as? String else { return }
+            self.credit.show(photo)
         }
         nc.addObserver(forName: Settings.topicsChanged, object: nil, queue: .main) { [weak self] _ in
             self?.switchCategories()
