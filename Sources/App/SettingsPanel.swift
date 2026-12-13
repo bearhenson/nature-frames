@@ -1,5 +1,5 @@
 // The Settings panel, shown over the slideshow from the gear button:
-// photo duration, idle start time, Unsplash categories (topics), transition
+// photo duration, idle start time, play time, Unsplash categories (topics), transition
 // and photo filter.
 // The access key field is hidden for now (see `showKeyField`); the key comes
 // from the project's .env file.
@@ -18,6 +18,8 @@ final class SettingsPanel: NSVisualEffectView {
     private let durationValue = NSTextField(labelWithString: "")
     private let idlePopup = NSPopUpButton()
     private var idleValues: [Double] = []
+    private let playPopup = NSPopUpButton()
+    private var playValues: [Double] = []
     private let topicsBox = NSStackView()
     private var topicChecks: [(slug: String, button: NSButton)] = []
     private let filterControl: NSSegmentedControl
@@ -107,8 +109,7 @@ final class SettingsPanel: NSVisualEffectView {
         stack.addArrangedSubview(durRow)
         stack.setCustomSpacing(20 * s, after: durRow)
 
-        // Idle start
-        stack.addArrangedSubview(header("Start automatically", "after the Mac is idle for"))
+        // Idle start and play time, side by side
         var choices = Settings.idleChoices
         let current = Settings.shared.idleSeconds
         if !choices.contains(where: { $0.seconds == current }) {
@@ -122,8 +123,35 @@ final class SettingsPanel: NSVisualEffectView {
         idlePopup.font = .systemFont(ofSize: 13 * s)
         idlePopup.target = self
         idlePopup.action = #selector(idleChanged)
-        stack.addArrangedSubview(idlePopup)
-        stack.setCustomSpacing(20 * s, after: idlePopup)
+
+        var plays = Settings.playChoices
+        let playing = Settings.shared.playMinutes
+        if !plays.contains(where: { $0.minutes == playing }) {
+            plays.insert((playing, "\(Int(playing)) minutes"), at: plays.firstIndex { $0.minutes == 0 || $0.minutes > playing } ?? 0)
+        }
+        playValues = plays.map(\.minutes)
+        playPopup.addItems(withTitles: plays.map(\.title))
+        playPopup.selectItem(at: playValues.firstIndex(of: playing) ?? 1)
+        playPopup.font = .systemFont(ofSize: 13 * s)
+        playPopup.target = self
+        playPopup.action = #selector(playChanged)
+
+        func column(_ head: NSView, _ popup: NSView) -> NSStackView {
+            let c = NSStackView(views: [head, popup])
+            c.orientation = .vertical
+            c.alignment = .leading
+            c.spacing = 10 * s
+            c.widthAnchor.constraint(equalToConstant: 290 * s).isActive = true
+            return c
+        }
+        let timing = NSStackView(views: [
+            column(header("Start automatically", "when idle for"), idlePopup),
+            column(header("Play for", "then the Mac's screen saver or sleep"), playPopup),
+        ])
+        timing.alignment = .top
+        timing.spacing = 20 * s
+        stack.addArrangedSubview(timing)
+        stack.setCustomSpacing(20 * s, after: timing)
 
         // Categories
         stack.addArrangedSubview(header("Categories", "Unsplash topics · none checked shows any photo"))
@@ -236,6 +264,11 @@ final class SettingsPanel: NSVisualEffectView {
         durationSlider.doubleValue = v
         updateDurationLabel()
         Settings.shared.duration = v
+    }
+
+    @objc private func playChanged() {
+        let i = playPopup.indexOfSelectedItem
+        if playValues.indices.contains(i) { Settings.shared.playMinutes = playValues[i] }
     }
 
     @objc private func idleChanged() {

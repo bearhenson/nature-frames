@@ -72,6 +72,21 @@ final class Settings {
         set { d.set(newValue.rawValue, forKey: "Transition") }
     }
 
+    static let playChanged = Notification.Name("NatureFramesPlayChanged")
+
+    /// Minutes the slideshow plays before letting the Mac's own screen saver
+    /// (or display sleep) take over; 0 means keep playing until stopped.
+    var playMinutes: Double {
+        get { d.object(forKey: "KeepDisplayAwakeMinutes") == nil ? 10 : d.double(forKey: "KeepDisplayAwakeMinutes") }
+        set { d.set(newValue, forKey: "KeepDisplayAwakeMinutes"); post(Self.playChanged) }
+    }
+
+    static let playChoices: [(minutes: Double, title: String)] = [
+        (5, "5 minutes"), (10, "10 minutes"), (15, "15 minutes"), (20, "20 minutes"),
+        (30, "30 minutes"), (45, "45 minutes"), (60, "1 hour"), (120, "2 hours"),
+        (240, "4 hours"), (0, "Until I press Esc"),
+    ]
+
     var filter: PhotoFilter {
         get { PhotoFilter(rawValue: d.string(forKey: "Filter") ?? "") ?? .original }
         set { d.set(newValue.rawValue, forKey: "Filter"); post(Self.filterChanged) }

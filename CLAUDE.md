@@ -18,7 +18,7 @@ The owner isn't a Swift developer. So:
 - **Keep `README.md` current.** Every change that adds, removes or changes a feature also updates the Features list in `README.md`, in the same commit. Tick off `ROADMAP.md` items as they're done.
 
 ## Map
-- `Sources/App/main.swift`: app setup, one borderless window per display at screen-saver level, keeping the display awake, quitting when the Mac locks or sleeps
+- `Sources/App/main.swift`: app setup, one borderless window per display at screen-saver level, keeping the display awake for the "Play for" time (`Settings.playMinutes`, saved as `KeepDisplayAwakeMinutes`, 0 = until Esc), quitting when the Mac's screen saver starts, or the Mac locks or sleeps
 - `Sources/App/SlideshowView.swift`: the slideshow (drift, transitions in `transition(from:to:backward:)`, credit, location link, hint, gear, arrow-key history, keyboard and mouse)
 - `Sources/App/SettingsPanel.swift`: the Settings panel (duration, idle start, categories, filter). The access key field is hidden behind `SettingsPanel.showKeyField`
 - `Sources/App/Settings.swift`: saved settings (`UserDefaults`, domain `local.natureframes`), the transition styles and the photo filters (Core Image)

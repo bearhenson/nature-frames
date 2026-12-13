@@ -14,7 +14,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - **The photo comes first.** The title and photographer credit show for about 3 seconds, then fade away.
 - **Where it was taken.** When the photographer added a location (about two photos in three), it shows under the credit with a 📍 pin. Click it to open the spot in **Google Maps**.
 - **Starts when the Mac is idle**, after the time you choose in Settings (1½ minutes at first). It stays out of the way when the screen is locked or asleep, when the Mac's own screen saver is running, or while a video is playing.
-- Keeps the display awake for 10 minutes, then lets the Mac's normal display sleep take over.
+- **Plays for as long as you choose** (10 minutes at first), then hands over to the Mac's own screen saver, or display sleep if no screen saver is set, and closes when it does. Or keep it playing until you press Esc.
 
 ### Offline and over the limit
 - **There's always something to see.** Nature Frames keeps a cache of the **last 100 photos it showed**. When Unsplash can't be reached (no internet, Unsplash is down) or the **hourly request limit** has been used up, the slideshow plays photos from this cache instead of a blank screen.
@@ -35,6 +35,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 ### Settings (the ⚙︎ gear, top right)
 - **Time on each photo**: 5 seconds to 2 minutes. It applies right away.
 - **Start automatically**: how long the Mac must be idle before the slideshow starts, from 1 minute to 1 hour, or **Never**. It applies right away, with no restart.
+- **Play for**: how long the slideshow plays before the Mac's screen saver (or display sleep) takes over, from 5 minutes to 4 hours, or **Until I press Esc**. It counts from when the slideshow started and applies right away.
 - **Categories**: any mix of Unsplash topics, such as Nature, Animals, Travel and Textures. Photos from all the chosen categories are mixed together from the first photo on, each category taking its turn in a shuffled order. The slideshow switches as soon as you tick a box. With none checked, any photo can show.
 - **Transition**: how one photo gives way to the next: **Cross-fade**, **Fade to Black**, **Slide** (the new photo slides in over the old one), **Push** (the new photo pushes the old one off the screen) or **Zoom** (the new photo settles in from slightly larger). Going back with ← makes Slide and Push come from the left.
 - **Filter**: Original, Ansel Adams (dramatic black and white), Sepia, Moody, Faded Film and Vintage. It applies right away.

@@ -15,12 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var views: [SlideshowView] = []
     private var assertion: IOPMAssertionID = 0
     private var closing = false
-
-    /// How long to keep the display awake while the slideshow runs.
-    private var awakeMinutes: Double {
-        let v = UserDefaults.standard.double(forKey: "KeepDisplayAwakeMinutes")
-        return v > 0 ? v : 10
-    }
+    private let started = Date()
+    private var handOverWork: DispatchWorkItem?
 
     func applicationDidFinishLaunching(_ note: Notification) {
         // One feed for all screens, so each screen shows a different photo.
@@ -55,6 +51,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.presentationOptions = [.hideDock, .hideMenuBar]
         NSCursor.setHiddenUntilMouseMoves(true)
         keepDisplayAwake()
+        NotificationCenter.default.addObserver(forName: Settings.playChanged, object: nil, queue: .main) {
+            [weak self] _ in self?.keepDisplayAwake()
+        }
 
         // Get out of the way when the Mac locks, sleeps or starts its own screen saver.
         let dnc = DistributedNotificationCenter.default()
@@ -68,14 +67,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Keeps the Mac's screen saver and display sleep away while the
+    /// slideshow plays, for the "Play for" time chosen in Settings (counted
+    /// from when the slideshow started). After that, the Mac's own screen
+    /// saver or display sleep takes over, and the app quits when it does.
+    /// Called again whenever the setting changes.
     private func keepDisplayAwake() {
-        IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleDisplaySleep as CFString,
-                                    IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                    "Nature Frames slideshow" as CFString, &assertion)
-        // After a while, let normal display sleep take over (the app quits when it does).
-        DispatchQueue.main.asyncAfter(deadline: .now() + awakeMinutes * 60) { [weak self] in
-            self?.releaseAssertion()
+        handOverWork?.cancel()
+        let minutes = Settings.shared.playMinutes
+        let left = minutes == 0 ? .infinity : minutes * 60 - Date().timeIntervalSince(started)
+        guard left > 0 else { return releaseAssertion() }
+        if assertion == 0 {
+            IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleDisplaySleep as CFString,
+                                        IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                                        "Nature Frames slideshow" as CFString, &assertion)
         }
+        guard left.isFinite else { return }  // "Until I press Esc"
+        let w = DispatchWorkItem { [weak self] in self?.releaseAssertion() }
+        handOverWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + left, execute: w)
     }
 
     private func releaseAssertion() {

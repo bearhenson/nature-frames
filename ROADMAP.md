@@ -19,6 +19,7 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] Transition choice: Cross-fade, Fade to Black, Slide, Push, Zoom
 - [x] A cache of the last 100 photos for when the hourly limit is used up or the Mac is offline
 - [x] Photos fetched but not shown are kept for the next launch (fewer API requests)
+- [x] "Play for" in Settings: how long before the Mac's screen saver takes over
 
 ## 🎯 Milestone 1: Easier to share
 - [ ] Apply for Unsplash **production** access (higher rate limit) once the app is ready to share
@@ -27,7 +28,6 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [ ] A friendly first-run screen for adding an access key, replacing the hidden Settings field
 
 ## 🖼️ Milestone 2: The slideshow
-- [ ] "Keep the display awake" minutes in Settings
 - [ ] Pause and resume (Space bar)
 - [ ] Favorite a photo (♥) and a "Favorites only" slideshow
 - [ ] Arrow keys on every display at once, not only the one in front
