@@ -33,11 +33,25 @@ enum PhotoTransition: String, CaseIterable {
     }
 }
 
+/// An optional clock in the bottom-right corner.
+enum ClockStyle: String, CaseIterable {
+    case off, time, timeAndDate
+
+    var title: String {
+        switch self {
+        case .off: return "Off"
+        case .time: return "Time"
+        case .timeAndDate: return "Time and date"
+        }
+    }
+}
+
 final class Settings {
     static let shared = Settings()
     static let changed = Notification.Name("NatureFramesSettingsChanged")
     static let topicsChanged = Notification.Name("NatureFramesTopicsChanged")
     static let filterChanged = Notification.Name("NatureFramesFilterChanged")
+    static let clockChanged = Notification.Name("NatureFramesClockChanged")
 
     static let defaultTopics = ["nature", "animals"]
     private let d = UserDefaults.standard
@@ -114,6 +128,11 @@ final class Settings {
     var filter: PhotoFilter {
         get { PhotoFilter(rawValue: d.string(forKey: "Filter") ?? "") ?? .original }
         set { d.set(newValue.rawValue, forKey: "Filter"); post(Self.filterChanged) }
+    }
+
+    var clock: ClockStyle {
+        get { ClockStyle(rawValue: d.string(forKey: "Clock") ?? "") ?? .off }
+        set { d.set(newValue.rawValue, forKey: "Clock"); post(Self.clockChanged) }
     }
 
     private func post(_ name: Notification.Name) {

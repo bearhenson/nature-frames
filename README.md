@@ -65,6 +65,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - **Categories**: **♥ Favorites** (see [Favorites](#favorites-)), and any mix of Unsplash topics, such as Nature, Animals, Travel and Textures, plus **NASA**: photos from NASA's own Unsplash account (astronauts, planets, rocket launches), with a "More NASA photos" link to it. Photos from all the chosen categories are mixed together from the first photo on, each category taking its turn in a shuffled order. The slideshow switches as soon as you tick a box. With none checked, any photo can show.
 - **Transition**: how one photo gives way to the next: **Cross-fade**, **Fade to Black**, **Slide** (the new photo slides in over the old one), **Push** (the new photo pushes the old one off the screen) or **Zoom** (the new photo settles in from slightly larger). Going back with ← makes Slide and Push come from the left.
 - **Filter**: Original, Ansel Adams (dramatic black and white), Sepia, Moody, Faded Film and Vintage. It applies right away.
+- **Clock**: **Off**, **Time**, or **Time and date**, shown small in the bottom-right corner of every display. It follows the Mac's 12- or 24-hour setting.
 - Esc or Done closes Settings.
 
 ---

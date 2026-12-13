@@ -24,6 +24,7 @@ final class SettingsPanel: NSVisualEffectView {
     private var topicChecks: [(slug: String, button: NSButton)] = []
     private let filterControl: NSSegmentedControl
     private let transitionControl: NSSegmentedControl
+    private let clockControl: NSSegmentedControl
     private let keyField = NSSecureTextField()
     private let keyStatus = NSTextField(labelWithString: "")
     private var applyTopicsWork: DispatchWorkItem?
@@ -35,6 +36,8 @@ final class SettingsPanel: NSVisualEffectView {
                                            trackingMode: .selectOne, target: nil, action: nil)
         transitionControl = NSSegmentedControl(labels: PhotoTransition.allCases.map(\.title),
                                                trackingMode: .selectOne, target: nil, action: nil)
+        clockControl = NSSegmentedControl(labels: ClockStyle.allCases.map(\.title),
+                                          trackingMode: .selectOne, target: nil, action: nil)
         super.init(frame: .zero)
         material = .hudWindow
         blendingMode = .withinWindow
@@ -187,7 +190,17 @@ final class SettingsPanel: NSVisualEffectView {
         filterControl.segmentDistribution = .fillEqually
         filterControl.widthAnchor.constraint(equalToConstant: 600 * s).isActive = true
         stack.addArrangedSubview(filterControl)
-        stack.setCustomSpacing(22 * s, after: filterControl)
+        stack.setCustomSpacing(20 * s, after: filterControl)
+
+        // Clock
+        stack.addArrangedSubview(header("Clock", "in the bottom-right corner"))
+        clockControl.selectedSegment = ClockStyle.allCases.firstIndex(of: Settings.shared.clock) ?? 0
+        clockControl.target = self
+        clockControl.action = #selector(clockChanged)
+        clockControl.segmentDistribution = .fillEqually
+        clockControl.widthAnchor.constraint(equalToConstant: 360 * s).isActive = true
+        stack.addArrangedSubview(clockControl)
+        stack.setCustomSpacing(22 * s, after: clockControl)
 
         // Access key (hidden for now)
         if Self.showKeyField {
@@ -299,6 +312,11 @@ final class SettingsPanel: NSVisualEffectView {
     @objc private func filterChanged() {
         let i = filterControl.selectedSegment
         if PhotoFilter.allCases.indices.contains(i) { Settings.shared.filter = PhotoFilter.allCases[i] }
+    }
+
+    @objc private func clockChanged() {
+        let i = clockControl.selectedSegment
+        if ClockStyle.allCases.indices.contains(i) { Settings.shared.clock = ClockStyle.allCases[i] }
     }
 
     @objc private func done() { onClose?() }
