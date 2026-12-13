@@ -33,7 +33,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
   Clicking a link opens it in your default browser and closes the slideshow.
 
 ### Settings (the ⚙︎ gear, top right)
-- **Time on each photo**: 5 seconds to 2 minutes. It applies right away.
+- **Time on each photo**: 10, 15 or 20 seconds, then every 30 seconds up to 5 minutes, every minute up to 10 minutes, and every 5 minutes up to 30 minutes. The slider snaps to each step, and the change applies right away.
 - **Start automatically**: how long the Mac must be idle before the slideshow starts, from 1 minute to 1 hour, or **Never**. It applies right away, with no restart.
 - **Play for**: how long the slideshow plays before the Mac's screen saver (or display sleep) takes over, from 5 minutes to 4 hours, or **Until I press Esc**. It counts from when the slideshow started and applies right away.
 - **Categories**: any mix of Unsplash topics, such as Nature, Animals, Travel and Textures. Photos from all the chosen categories are mixed together from the first photo on, each category taking its turn in a shuffled order. The slideshow switches as soon as you tick a box. With none checked, any photo can show.

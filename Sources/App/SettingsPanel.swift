@@ -93,9 +93,14 @@ final class SettingsPanel: NSVisualEffectView {
 
         // Duration
         stack.addArrangedSubview(header("Time on each photo"))
-        durationSlider.minValue = 5
-        durationSlider.maxValue = 120
-        durationSlider.doubleValue = Settings.shared.duration
+        // The slider moves through the steps in Settings.durationSteps (its
+        // value is the step's position), so it snaps to each time.
+        let steps = Settings.durationSteps
+        durationSlider.minValue = 0
+        durationSlider.maxValue = Double(steps.count - 1)
+        durationSlider.numberOfTickMarks = steps.count
+        durationSlider.allowsTickMarkValuesOnly = true
+        durationSlider.doubleValue = Double(Settings.nearestDurationStep(Settings.shared.duration))
         durationSlider.isContinuous = true
         durationSlider.target = self
         durationSlider.action = #selector(durationChanged)
@@ -247,10 +252,13 @@ final class SettingsPanel: NSVisualEffectView {
         topicsBox.addArrangedSubview(grid)
     }
 
+    private var durationStepValue: Double {
+        let steps = Settings.durationSteps
+        return steps[max(0, min(steps.count - 1, Int(durationSlider.doubleValue.rounded())))]
+    }
+
     private func updateDurationLabel() {
-        let v = Int(durationSlider.doubleValue.rounded())
-        durationValue.stringValue = v < 60 ? "\(v) seconds"
-            : (v % 60 == 0 ? "\(v / 60) min" : "\(v / 60) min \(v % 60) s")
+        durationValue.stringValue = Settings.durationTitle(durationStepValue)
     }
 
     private func updateKeyStatus() {
@@ -260,10 +268,9 @@ final class SettingsPanel: NSVisualEffectView {
     }
 
     @objc private func durationChanged() {
-        let v = durationSlider.doubleValue.rounded()
-        durationSlider.doubleValue = v
         updateDurationLabel()
-        Settings.shared.duration = v
+        let v = durationStepValue
+        if v != Settings.shared.duration { Settings.shared.duration = v }
     }
 
     @objc private func playChanged() {

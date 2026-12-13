@@ -43,6 +43,30 @@ final class Settings {
     private let d = UserDefaults.standard
 
     /// Seconds each photo stays on screen.
+    /// The times the "Time on each photo" slider steps through: a few short
+    /// ones, then every 30 seconds up to 5 minutes, every minute up to 10,
+    /// and every 5 minutes up to 30.
+    static let durationSteps: [Double] =
+        [10, 15, 20]
+        + Array(stride(from: 30.0, through: 300, by: 30))
+        + Array(stride(from: 360.0, through: 600, by: 60))
+        + Array(stride(from: 900.0, through: 1800, by: 300))
+
+    /// The step closest to `seconds`.
+    static func nearestDurationStep(_ seconds: Double) -> Int {
+        durationSteps.indices.min { abs(durationSteps[$0] - seconds) < abs(durationSteps[$1] - seconds) } ?? 1
+    }
+
+    /// "15 seconds", "1½ minutes", "5 minutes"
+    static func durationTitle(_ seconds: Double) -> String {
+        let s = Int(seconds.rounded())
+        if s < 60 { return "\(s) seconds" }
+        let m = s / 60
+        if s % 60 == 0 { return m == 1 ? "1 minute" : "\(m) minutes" }
+        if s % 60 == 30 { return "\(m)½ minutes" }
+        return "\(m) min \(s % 60) s"
+    }
+
     var duration: Double {
         get { let v = d.double(forKey: "PhotoSeconds"); return v >= 4 ? v : 15 }
         set { d.set(newValue, forKey: "PhotoSeconds"); post(Self.changed) }

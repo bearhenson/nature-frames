@@ -20,6 +20,7 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] A cache of the last 100 photos for when the hourly limit is used up or the Mac is offline
 - [x] Photos fetched but not shown are kept for the next launch (fewer API requests)
 - [x] "Play for" in Settings: how long before the Mac's screen saver takes over
+- [x] Time on each photo in steps from 10 seconds to 30 minutes
 
 ## 🎯 Milestone 1: Easier to share
 - [ ] Apply for Unsplash **production** access (higher rate limit) once the app is ready to share
