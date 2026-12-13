@@ -17,6 +17,8 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] Changing categories in Settings switches the slideshow right away
 - [x] Several categories mix together from the first photo
 - [x] Transition choice: Cross-fade, Fade to Black, Slide, Push, Zoom
+- [x] A cache of the last 100 photos for when the hourly limit is used up or the Mac is offline
+- [x] Photos fetched but not shown are kept for the next launch (fewer API requests)
 
 ## 🎯 Milestone 1: Easier to share
 - [ ] Apply for Unsplash **production** access (higher rate limit) once the app is ready to share

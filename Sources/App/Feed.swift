@@ -1,7 +1,8 @@
 // The stream of photos for the slideshow: fetches batches of random photos
-// for the chosen Unsplash categories, downloads the next couple of images ahead
-// of time, and falls back to replaying recent photos if the API is out of
-// requests for the hour or offline. Nothing is stored on disk.
+// for the chosen Unsplash categories and downloads the next couple of images
+// ahead of time. Every photo shown goes into a small cache on disk
+// (PhotoCache); when the API is out of requests for the hour, offline, or
+// has no key, the slideshow replays photos from that cache instead.
 
 import AppKit
 import ImageIO
@@ -27,7 +28,8 @@ final class Feed {
     private var deck: [String] = []
     /// A pool this small asks Unsplash for 30 more.
     private let refillBelow = 6
-    private var history: [UPhoto] = []     // recently shown, for replay when the API is unavailable
+    /// Cached photos waiting to be replayed while Unsplash is unavailable.
+    private var replay: [UPhoto] = []
     private var seen: [String] = []        // recent IDs, to avoid repeats
     private var ready: [Item] = []
     private var loading = 0
@@ -47,6 +49,10 @@ final class Feed {
     }
 
     init() {
+        // Start with the photos left over from last time, so opening the
+        // slideshow doesn't cost API requests until they run low.
+        let saved = PhotoCache.shared.loadUpcoming()
+        for cat in categories { if let p = saved[cat], !p.isEmpty { pools[cat] = p } }
         waitForAllCategories()
         NotificationCenter.default.addObserver(forName: Settings.topicsChanged, object: nil, queue: .main) {
             [weak self] _ in self?.reset()
@@ -58,6 +64,7 @@ final class Feed {
         generation += 1
         pools.removeAll()
         deck.removeAll()
+        replay.removeAll()
         ready.removeAll()
         loading = 0
         fetching = []
@@ -121,14 +128,19 @@ final class Feed {
                 lastCategory = c
                 let photo = pool.removeFirst()
                 pools[c] = pool
+                saveUpcomingSoon()
                 return photo
             }
         }
-        // API unavailable: replay something shown earlier, oldest first.
-        if !history.isEmpty && Date() < apiPausedUntil {
-            return history.removeFirst()
+        // Unsplash unavailable: replay photos from the cache on disk, those
+        // from the chosen categories first. Skip ones shown moments ago.
+        guard Date() < apiPausedUntil else { return nil }
+        if replay.isEmpty {
+            let recent = Set(seen.suffix(10))
+            replay = PhotoCache.shared.photos(preferring: Settings.shared.topicSlugs)
+            if replay.count > recent.count { replay.removeAll { recent.contains($0.id) } }
         }
-        return nil
+        return replay.isEmpty ? nil : replay.removeFirst()
     }
 
     private var lastCategory: String?
@@ -156,22 +168,38 @@ final class Feed {
                 let waiting = Set(self.pools.values.joined().map(\.id))
                 let fresh = photos.filter { !self.seen.contains($0.id) && !waiting.contains($0.id) }
                 self.pools[cat, default: []] += fresh.shuffled()  // [] marks "answered"
+                self.saveUpcomingSoon()
                 if fresh.isEmpty { self.pauseAPI(for: 30) }
             case .failure(.noKey):
                 self.status = .noKey
+                self.pauseAPI(for: 60)
             case .failure(.badKey):
                 self.status = .badKey
+                self.pauseAPI(for: 60)
             case .failure(.rateLimited):
-                if self.history.isEmpty { self.status = .rateLimited }
-                self.pauseAPI(for: 10 * 60)
+                self.status = .rateLimited
+                self.pauseAPI(for: 5 * 60)
             case .failure:
-                if self.history.isEmpty { self.status = .offline }
+                self.status = .offline
                 self.pauseAPI(for: 60)
             }
             self.fill()
         }
 
         Unsplash.shared.randomPhotos(topic: cat.isEmpty ? nil : cat, done: handle)
+    }
+
+    private var saveWork: DispatchWorkItem?
+
+    /// Saves the waiting photos a moment after they change (batched).
+    private func saveUpcomingSoon() {
+        saveWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            PhotoCache.shared.saveUpcoming(self.pools)
+        }
+        saveWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: w)
     }
 
     private func pauseAPI(for seconds: TimeInterval) {
@@ -183,7 +211,8 @@ final class Feed {
         guard let url = photo.imageURL(filling: target) else { return }
         loading += 1
         let gen = generation
-        Unsplash.shared.downloadImage(url) { [weak self] data in
+        let cached = PhotoCache.shared.has(photo.id)
+        let finish: (Data?) -> Void = { [weak self] data in
             let image: CGImage? = data.flatMap { d in
                 guard let src = CGImageSourceCreateWithData(d as CFData, nil) else { return nil }
                 return CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
@@ -191,23 +220,29 @@ final class Feed {
             DispatchQueue.main.async {
                 guard let self, gen == self.generation else { return }
                 self.loading -= 1
-                if let image {
-                    self.status = .ok
+                if let image, let data {
+                    if !cached { PhotoCache.shared.store(photo, imageData: data) }
                     self.remember(photo)
                     self.deliver(Item(photo: photo, image: image))
-                } else if self.history.isEmpty && self.pools.values.allSatisfy({ $0.isEmpty }) {
+                } else if !cached && PhotoCache.shared.count == 0 && self.pools.values.allSatisfy({ $0.isEmpty }) {
                     self.status = .offline
                     self.pauseAPI(for: 30)
                 }
                 self.fill()
             }
         }
+        if cached {
+            // From the cache on disk: no network needed.
+            DispatchQueue.global(qos: .userInitiated).async {
+                finish(PhotoCache.shared.imageData(for: photo.id))
+            }
+        } else {
+            Unsplash.shared.downloadImage(url, done: finish)
+        }
     }
 
     private func remember(_ photo: UPhoto) {
         seen.append(photo.id)
         if seen.count > 1000 { seen.removeFirst(seen.count - 1000) }
-        history.append(photo)
-        if history.count > 200 { history.removeFirst(history.count - 200) }
     }
 }

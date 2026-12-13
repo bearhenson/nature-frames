@@ -2,7 +2,7 @@
 
 A full-screen photo slideshow for the Mac that streams beautiful photos from [Unsplash](https://unsplash.com/?utm_source=nature_frames&utm_medium=referral). It starts by itself when your Mac sits idle, keeps each photo front and center, and lets you jump to the photographer's work on Unsplash when something inspires you.
 
-Nothing is stored on your Mac. Every photo comes fresh from Unsplash.
+Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly request limit has been used up, the slideshow keeps going with photos from a **small cache on your Mac** (see [Offline and over the limit](#offline-and-over-the-limit)).
 
 ---
 
@@ -15,6 +15,13 @@ Nothing is stored on your Mac. Every photo comes fresh from Unsplash.
 - **Where it was taken.** When the photographer added a location (about two photos in three), it shows under the credit with a 📍 pin. Click it to open the spot in **Google Maps**.
 - **Starts when the Mac is idle**, after the time you choose in Settings (1½ minutes at first). It stays out of the way when the screen is locked or asleep, when the Mac's own screen saver is running, or while a video is playing.
 - Keeps the display awake for 10 minutes, then lets the Mac's normal display sleep take over.
+
+### Offline and over the limit
+- **There's always something to see.** Nature Frames keeps a cache of the **last 100 photos it showed**. When Unsplash can't be reached (no internet, Unsplash is down) or the **hourly request limit** has been used up, the slideshow plays photos from this cache instead of a blank screen.
+- Cached photos from your chosen categories play first, and each one keeps its credit, location and links.
+- As soon as Unsplash is available again, fresh photos take over by themselves.
+- The cache fills as you watch, so a brand-new install has nothing to fall back on until it has shown some photos.
+- It takes about 150 to 250 MB, in `~/Library/Caches/Nature Frames`. The oldest photos drop out as new ones are added, macOS may clear it if disk space runs low, and `./uninstall.sh` removes it.
 
 ### Keyboard and mouse
 - **← and →** go to the previous and next photo. The last 12 photos on each screen are kept for going back.
@@ -54,7 +61,7 @@ You need macOS 14 or later and the Xcode Command Line Tools (`xcode-select --ins
 To remove everything: `./uninstall.sh`
 
 ### About the Unsplash limit
-A new Unsplash app is in **demo mode**: 50 API requests an hour. Each request brings back up to 30 photos, so that's plenty for a slideshow. If the limit runs out, Nature Frames replays recent photos until the hour resets.
+A new Unsplash app is in **demo mode**: 50 API requests an hour. Each request brings back up to 30 photos, and photos fetched but not shown yet are saved for next time, so opening the slideshow usually costs no requests at all. If the limit does run out, the slideshow plays photos from its cache until the hour resets (see [Offline and over the limit](#offline-and-over-the-limit)).
 
 ---
 

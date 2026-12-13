@@ -10,9 +10,9 @@ The owner isn't a Swift developer. So:
 ## Hard constraints
 - **Never commit or print the Unsplash access key.** It lives in `.env` (gitignored). `install.sh` stores only the *path* to `.env` in the app's defaults (`EnvFile`), never the key. Don't add the key to code, logs, screenshots or commit messages.
 - **No Xcode project and no dependencies.** It builds with `swiftc` from the Command Line Tools (`build.sh`). Don't add Swift packages, CocoaPods or an `.xcodeproj` without asking.
-- **Nothing stored on disk.** Photos stream from Unsplash and live only in memory.
+- **Only a small cache on disk.** Photos stream from Unsplash. `PhotoCache` keeps the last 100 photos shown (about 150 to 250 MB) in `~/Library/Caches/Nature Frames/Photos`, for when Unsplash is unavailable, plus the photos fetched but not yet shown (`upcoming.json`), so a launch doesn't cost API requests. Don't grow it or store photos anywhere else without asking.
 - **Follow the Unsplash API guidelines:** hotlink the image URLs Unsplash returns, always show the photographer's name with a link to their profile, and add `utm_source=nature_frames&utm_medium=referral` to every Unsplash link (`Unsplash.withUTM`). Skip Unsplash+ (premium) photos.
-- **Respect the demo rate limit (50 requests an hour).** Batch requests (30 photos each), don't add per-photo API calls, and keep the replay-history fallback in `Feed`.
+- **Respect the demo rate limit (50 requests an hour).** Batch requests (30 photos each), don't add per-photo API calls, keep the saved upcoming photos, and keep the cache fallback in `Feed`. The slideshow opens on every idle start, so anything a launch fetches is multiplied by how often the Mac goes idle.
 - **The photo comes first.** Text and controls stay hidden except for the brief credit on each new photo, or when the mouse moves.
 - **Only Esc ends the slideshow.** Clicks and other keys show the controls; ← and → browse. Clicking an Unsplash link also closes it, because the browser opens.
 - **Keep `README.md` current.** Every change that adds, removes or changes a feature also updates the Features list in `README.md`, in the same commit. Tick off `ROADMAP.md` items as they're done.
@@ -23,6 +23,7 @@ The owner isn't a Swift developer. So:
 - `Sources/App/SettingsPanel.swift`: the Settings panel (duration, idle start, categories, filter). The access key field is hidden behind `SettingsPanel.showKeyField`
 - `Sources/App/Settings.swift`: saved settings (`UserDefaults`, domain `local.natureframes`), the transition styles and the photo filters (Core Image)
 - `Sources/App/Feed.swift`: the photo stream shared by all screens. One pool of photos per category, dealt in a shuffled turn so categories mix; each pool refills itself (30 photos, one request) when low. Preloads images and handles rate limits and offline
+- `Sources/App/PhotoCache.swift`: the cache on disk: recent photos (image and details) for replay, and the upcoming photos saved between launches
 - `Sources/App/Unsplash.swift`: Unsplash API client, access key loading, topic list and cache. Categories are fetched with `/photos/random?query=<category name>`, not `/topics/{slug}/photos`: topic photo lists don't include `location`, and the random endpoint ignores its `topics` filter
 - `Sources/Watcher/main.swift`: the idle helper (`natureframes-idle`), run by a LaunchAgent. It re-reads `IdleSeconds` from the app's preferences every 5 seconds, so the Settings choice applies without a restart (0 = never)
 - `build.sh`, `install.sh`, `uninstall.sh`: build into `build/`, install to `/Applications` plus the LaunchAgent `local.natureframes.idle`, remove everything

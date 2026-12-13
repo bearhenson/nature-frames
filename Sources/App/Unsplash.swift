@@ -22,6 +22,8 @@ struct UPhoto {
     var sourceTopic: String?
     /// Where the photo was taken, when the photographer added it.
     let location: Location?
+    /// The photo as Unsplash sent it, kept for the offline cache.
+    let json: [String: Any]
 
     struct Location {
         let name: String
@@ -73,6 +75,7 @@ struct UPhoto {
         // Skip Unsplash+ (paid) photos; only freely licensed ones are shown.
         if (j["premium"] as? Bool) == true || (j["plus"] as? Bool) == true { return nil }
         self.id = id
+        json = j
         let text = (j["alt_description"] as? String) ?? (j["description"] as? String) ?? ""
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         title = trimmed.isEmpty ? "Untitled" : trimmed.prefix(1).uppercased() + String(trimmed.dropFirst())
