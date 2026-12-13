@@ -1,5 +1,5 @@
-// Talks to the Unsplash API: the access key, random photos by topic, and the
-// list of Unsplash topics (the categories shown in Settings).
+// Talks to the Unsplash API: the access key, random photos (optionally for a
+// category), and the list of Unsplash topics (the categories shown in Settings).
 //
 // Photos are hotlinked from images.unsplash.com, as the API guidelines ask;
 // image loads don't count against the hourly API limit. One API request
@@ -20,6 +20,47 @@ struct UPhoto {
     let topicSlugs: [String]
     /// The category this photo was fetched from, when known.
     var sourceTopic: String?
+    /// Where the photo was taken, when the photographer added it.
+    let location: Location?
+
+    struct Location {
+        let name: String
+        let latitude: Double?
+        let longitude: Double?
+
+        /// Google Maps at the photo's coordinates, or a search for the place name.
+        var mapsURL: URL? {
+            var c = URLComponents(string: "https://www.google.com/maps/search/")!
+            let query: String
+            if let latitude, let longitude {
+                query = String(format: "%.6f,%.6f", latitude, longitude)
+            } else {
+                query = name
+            }
+            c.queryItems = [URLQueryItem(name: "api", value: "1"), URLQueryItem(name: "query", value: query)]
+            return c.url
+        }
+
+        init?(_ j: [String: Any]?) {
+            guard let j else { return nil }
+            let full = ((j["name"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let city = (j["city"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+            let country = (j["country"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+            let short = [city, country].filter { !$0.isEmpty }.joined(separator: ", ")
+            // Some names are full street addresses; prefer "City, Country" then.
+            let picked = (full.count > 48 && !short.isEmpty) || full.isEmpty ? short : full
+            guard !picked.isEmpty else { return nil }
+            name = picked
+            let pos = j["position"] as? [String: Any]
+            let lat = pos?["latitude"] as? Double, lng = pos?["longitude"] as? Double
+            // Unsplash sends 0,0 when there are no coordinates.
+            if let lat, let lng, !(lat == 0 && lng == 0) {
+                latitude = lat; longitude = lng
+            } else {
+                latitude = nil; longitude = nil
+            }
+        }
+    }
 
     init?(_ j: [String: Any]) {
         guard let id = j["id"] as? String,
@@ -42,6 +83,7 @@ struct UPhoto {
         photographer = name
         self.username = username
         profileURL = profile
+        location = Location(j["location"] as? [String: Any])
         topicSlugs = ((j["topic_submissions"] as? [String: Any]) ?? [:]).compactMap { slug, v in
             ((v as? [String: Any])?["status"] as? String) == "approved" ? slug : nil
         }
@@ -181,34 +223,23 @@ final class Unsplash {
         }.resume()
     }
 
-    /// 30 random landscape photos from anywhere on Unsplash.
-    func randomPhotos(done: @escaping (Result<[UPhoto], UnsplashError>) -> Void) {
-        let q = [URLQueryItem(name: "count", value: "30"),
+    /// 30 random landscape photos, from a category when `topic` is given.
+    ///
+    /// The random endpoint ignores its `topics` filter, so a category is asked
+    /// for by name (`query`). Unlike topic photo lists, random photos come with
+    /// their location, which the credit shows. Still one request per 30 photos.
+    func randomPhotos(topic slug: String? = nil, done: @escaping (Result<[UPhoto], UnsplashError>) -> Void) {
+        var q = [URLQueryItem(name: "count", value: "30"),
                  URLQueryItem(name: "orientation", value: "landscape"),
                  URLQueryItem(name: "content_filter", value: "high")]
+        if let slug { q.append(URLQueryItem(name: "query", value: TopicStore.shared.searchTerm(for: slug))) }
         get("/photos/random", q) { r in
-            done(r.map { json in ((json as? [[String: Any]]) ?? []).compactMap(UPhoto.init) })
-        }
-    }
-
-    /// One page (30) of a topic's popular landscape photos, plus the topic's
-    /// total photo count. (The random endpoint ignores its topic filter, so
-    /// categories are browsed page by page instead.)
-    func topicPhotos(slug: String, page: Int,
-                     done: @escaping (Result<(photos: [UPhoto], total: Int?), UnsplashError>) -> Void) {
-        let q = [URLQueryItem(name: "per_page", value: "30"),
-                 URLQueryItem(name: "page", value: String(page)),
-                 URLQueryItem(name: "orientation", value: "landscape"),
-                 URLQueryItem(name: "order_by", value: "popular")]
-        let path = "/topics/" + (slug.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? slug) + "/photos"
-        getWithHeaders(path, q) { r in
-            done(r.map { res in
-                let photos = ((res.json as? [[String: Any]]) ?? []).compactMap(UPhoto.init).map { p -> UPhoto in
+            done(r.map { json in
+                ((json as? [[String: Any]]) ?? []).compactMap(UPhoto.init).map { p -> UPhoto in
                     var p = p
                     p.sourceTopic = slug
                     return p
                 }
-                return (photos, res.total)
             })
         }
     }
@@ -282,6 +313,13 @@ final class TopicStore {
             }
             done(self.topics)
         }
+    }
+
+    /// Words to search for a category ("Fashion & Beauty" -> "fashion beauty").
+    func searchTerm(for slug: String) -> String {
+        let title = title(for: slug) ?? slug
+        return title.lowercased().replacingOccurrences(of: "&", with: " ")
+            .split(separator: " ").joined(separator: " ")
     }
 
     /// The topic's name, or one made from its slug ("street-photography" -> "Street Photography").

@@ -112,6 +112,81 @@ final class PillButton: NSView {
     override func accessibilityPerformPress() -> Bool { action?(); return true }
 }
 
+// MARK: - Text link (the photo's location)
+
+/// A line of text with an SF Symbol in front that opens a link when clicked.
+/// Brightens and underlines on hover.
+final class TextLink: NSView {
+    var action: (() -> Void)?
+    private let label: NSTextField
+    private let text: String
+    private let font: NSFont
+    private var tracking: NSTrackingArea?
+
+    init(symbol: String, text: String, font: NSFont, accessibility: String) {
+        self.text = text
+        self.font = font
+        label = Style.label(Style.text(text, font: font, alpha: 0.9))
+        super.init(frame: .zero)
+        let icon = NSImageView()
+        icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: font.pointSize * 0.95, weight: .medium))
+        icon.contentTintColor = NSColor.white.withAlphaComponent(0.9)
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.55)
+        shadow.shadowBlurRadius = font.pointSize * 0.4
+        icon.shadow = shadow
+        let row = NSStackView(views: [icon, label])
+        row.spacing = font.pointSize * 0.35
+        row.alignment = .centerY
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: trailingAnchor),
+            row.topAnchor.constraint(equalTo: topAnchor),
+            row.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+        setAccessibilityElement(true)
+        setAccessibilityRole(.link)
+        setAccessibilityLabel(accessibility)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    // The whole line is one target, so clicks on the icon or text both count.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        frame.contains(point) ? self : nil
+    }
+
+    private func setHover(_ on: Bool) {
+        let a = Style.text(text, font: font, alpha: on ? 1 : 0.9).mutableCopy() as! NSMutableAttributedString
+        if on {
+            a.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue,
+                           range: NSRange(location: 0, length: a.length))
+        }
+        label.attributedStringValue = a
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let t = tracking { removeTrackingArea(t) }
+        let t = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .cursorUpdate],
+                               owner: self, userInfo: nil)
+        addTrackingArea(t)
+        tracking = t
+    }
+
+    override func mouseEntered(with event: NSEvent) { setHover(true) }
+    override func mouseExited(with event: NSEvent) { setHover(false) }
+    override func cursorUpdate(with event: NSEvent) { NSCursor.pointingHand.set() }
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) {
+        if bounds.contains(convert(event.locationInWindow, from: nil)) { action?() }
+    }
+    override func accessibilityPerformPress() -> Bool { action?(); return true }
+}
+
 // MARK: - Credit
 
 final class CreditView: NSView {
@@ -142,10 +217,14 @@ final class CreditView: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    // Clicks on empty areas fall through to the slideshow.
+    // Clicks on empty areas, or on links that have faded out, fall through
+    // to the slideshow.
     override func hitTest(_ point: NSPoint) -> NSView? {
+        guard alphaValue > 0.05 else { return nil }
         let hit = super.hitTest(point)
-        return hit === self || hit === stack ? nil : hit
+        if hit === self || hit === stack { return nil }
+        if let hit, linkRow.alphaValue < 0.05, hit.isDescendant(of: linkRow) { return nil }
+        return hit
     }
 
     func show(_ photo: UPhoto) {
@@ -167,6 +246,19 @@ final class CreditView: NSView {
         stack.addArrangedSubview(title)
         stack.addArrangedSubview(byline)
         stack.setCustomSpacing(10 * s, after: kicker)
+        var lastLine: NSView = byline
+
+        // Where it was taken, opening Google Maps (shown with the credit).
+        if let place = photo.location, let maps = place.mapsURL {
+            let link = TextLink(symbol: "mappin.and.ellipse", text: place.name,
+                                font: .systemFont(ofSize: 15 * s, weight: .regular),
+                                accessibility: "\(place.name), open in Google Maps")
+            link.toolTip = "Open in Google Maps"
+            link.action = { [weak self] in self?.onOpen?(maps) }
+            stack.addArrangedSubview(link)
+            stack.setCustomSpacing(8 * s, after: byline)
+            lastLine = link
+        }
 
         var links: [(String, URL?)] = [
             ("More by \(photo.photographer)", Unsplash.withUTM(photo.profileURL)),
@@ -186,7 +278,7 @@ final class CreditView: NSView {
             linkRow.addArrangedSubview(b)
         }
         stack.addArrangedSubview(linkRow)
-        stack.setCustomSpacing(18 * s, after: byline)
+        stack.setCustomSpacing(18 * s, after: lastLine)
     }
 
     func setLinksVisible(_ on: Bool, duration: TimeInterval) {
@@ -324,6 +416,9 @@ final class SlideshowView: NSView {
         nc.addObserver(forName: Settings.changed, object: nil, queue: .main) { [weak self] _ in
             self?.scheduleAdvance()  // new duration takes effect now
         }
+        nc.addObserver(forName: Settings.topicsChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.switchCategories()
+        }
         nc.addObserver(forName: Feed.statusChanged, object: feed, queue: .main) { [weak self] _ in
             self?.updateStatus()
         }
@@ -391,6 +486,14 @@ final class SlideshowView: NSView {
             self.shownIndex = self.shown.count - 1
             self.show(item)
         }
+    }
+
+    /// The categories changed in Settings: show a photo from them right away.
+    /// (← still goes back to earlier photos.)
+    private func switchCategories() {
+        guard running else { return }
+        if shownIndex < shown.count - 1 { shown.removeSubrange((shownIndex + 1)...) }
+        advance()
     }
 
     /// Previous photo, from the last few shown on this screen.

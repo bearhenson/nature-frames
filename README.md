@@ -12,6 +12,7 @@ Nothing is stored on your Mac. Every photo comes fresh from Unsplash.
 - **Full-screen photos on every display**, each screen showing a different photo.
 - **A slow drift and cross-fade** between photos.
 - **The photo comes first.** The title and photographer credit show for about 3 seconds, then fade away.
+- **Where it was taken.** When the photographer added a location (about two photos in three), it shows under the credit with a 📍 pin. Click it to open the spot in **Google Maps**.
 - **Starts when the Mac is idle**, after the time you choose in Settings (1½ minutes at first). It stays out of the way when the screen is locked or asleep, when the Mac's own screen saver is running, or while a video is playing.
 - Keeps the display awake for 10 minutes, then lets the Mac's normal display sleep take over.
 
@@ -27,7 +28,7 @@ Nothing is stored on your Mac. Every photo comes fresh from Unsplash.
 ### Settings (the ⚙︎ gear, top right)
 - **Time on each photo**: 5 seconds to 2 minutes. It applies right away.
 - **Start automatically**: how long the Mac must be idle before the slideshow starts, from 1 minute to 1 hour, or **Never**. It applies right away, with no restart.
-- **Categories**: any mix of Unsplash topics, such as Nature, Animals, Travel and Textures. With none checked, any photo can show.
+- **Categories**: any mix of Unsplash topics, such as Nature, Animals, Travel and Textures. The slideshow switches to the new categories as soon as you tick a box. With none checked, any photo can show.
 - **Filter**: Original, Ansel Adams (dramatic black and white), Sepia, Moody, Faded Film and Vintage. It applies right away.
 - Esc or Done closes Settings.
 

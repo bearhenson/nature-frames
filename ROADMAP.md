@@ -13,6 +13,8 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] Only Esc ends the slideshow, with an on-screen hint
 - [x] The access key field is hidden from Settings (the key comes from `.env`)
 - [x] Idle time before it starts, in Settings (1 minute to 1 hour, or Never)
+- [x] The photo's location under the credit, with a link to Google Maps
+- [x] Changing categories in Settings switches the slideshow right away
 
 ## 🎯 Milestone 1: Easier to share
 - [ ] Apply for Unsplash **production** access (higher rate limit) once the app is ready to share

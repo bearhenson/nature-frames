@@ -1,5 +1,5 @@
 // The stream of photos for the slideshow: fetches batches of random photos
-// from the chosen Unsplash topics, downloads the next couple of images ahead
+// for the chosen Unsplash categories, downloads the next couple of images ahead
 // of time, and falls back to replaying recent photos if the API is out of
 // requests for the hour or offline. Nothing is stored on disk.
 
@@ -88,8 +88,6 @@ final class Feed {
         return nil
     }
 
-    /// Known landscape photo counts per topic, to pick pages that exist.
-    private var topicTotals: [String: Int] = [:]
     private var topicTurn = 0
 
     private func fetchMore() {
@@ -104,8 +102,9 @@ final class Feed {
             switch result {
             case .success(let photos):
                 self.status = .ok
-                let fresh = photos.filter { !self.seen.contains($0.id) }.shuffled()
-                self.queue.append(contentsOf: fresh)
+                let fresh = photos.filter { !self.seen.contains($0.id) }
+                // Shuffle with what's waiting, so several categories mix together.
+                self.queue = (self.queue + fresh).shuffled()
                 if photos.isEmpty { self.pauseAPI(for: 30) }
             case .failure(.noKey):
                 self.status = .noKey
@@ -121,25 +120,10 @@ final class Feed {
             self.fill()
         }
 
-        guard !slugs.isEmpty else {
-            Unsplash.shared.randomPhotos(done: handle)
-            return
-        }
-        // Take turns between the chosen categories, a random page each time.
-        let slug = slugs[topicTurn % slugs.count]
+        // Take turns between the chosen categories (any photo when none).
+        let slug: String? = slugs.isEmpty ? nil : slugs[topicTurn % slugs.count]
         topicTurn += 1
-        let pages = topicTotals[slug].map { max(1, min(300, $0 / 30)) } ?? 20
-        let page = Int.random(in: 1...pages)
-        Unsplash.shared.topicPhotos(slug: slug, page: page) { [weak self] result in
-            if case .success(let r) = result, let total = r.total { self?.topicTotals[slug] = total }
-            if case .success(let r) = result, r.photos.isEmpty, page > 1 {
-                // Past the last page: retry with the real page count.
-                self?.fetching = false
-                self?.fill()
-                return
-            }
-            handle(result.map { $0.photos })
-        }
+        Unsplash.shared.randomPhotos(topic: slug, done: handle)
     }
 
     private func pauseAPI(for seconds: TimeInterval) {

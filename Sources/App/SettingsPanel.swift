@@ -22,12 +22,11 @@ final class SettingsPanel: NSVisualEffectView {
     private let filterControl: NSSegmentedControl
     private let keyField = NSSecureTextField()
     private let keyStatus = NSTextField(labelWithString: "")
-    private let startTopics: [String]
+    private var applyTopicsWork: DispatchWorkItem?
 
     init(scale: CGFloat, feed: Feed) {
         self.feed = feed
         s = max(0.8, min(scale, 1.4))
-        startTopics = Settings.shared.topicSlugs
         filterControl = NSSegmentedControl(labels: PhotoFilter.allCases.map(\.title),
                                            trackingMode: .selectOne, target: nil, action: nil)
         super.init(frame: .zero)
@@ -190,7 +189,7 @@ final class SettingsPanel: NSVisualEffectView {
         grid.columnSpacing = 14 * s
         var row: [NSView] = []
         for t in topics.sorted(by: { $0.title < $1.title }) {
-            let b = NSButton(checkboxWithTitle: t.title, target: nil, action: nil)
+            let b = NSButton(checkboxWithTitle: t.title, target: self, action: #selector(topicsChanged))
             b.state = selected.contains(t.slug) ? .on : .off
             b.font = .systemFont(ofSize: 12.5 * s)
             b.widthAnchor.constraint(equalToConstant: 138 * s).isActive = true
@@ -237,18 +236,33 @@ final class SettingsPanel: NSVisualEffectView {
 
     @objc private func done() { onClose?() }
 
-    /// Applies the categories and key when the panel closes, so changing
-    /// several checkboxes costs one API request, not one per click.
+    /// A category was checked or unchecked: switch the slideshow to the new
+    /// categories right away. Clicks within a moment of each other are
+    /// applied together, so ticking several boxes costs one API request.
+    @objc private func topicsChanged() {
+        applyTopicsWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in self?.applyTopics() }
+        applyTopicsWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: w)
+    }
+
+    /// Returns true if the categories changed.
+    @discardableResult
+    private func applyTopics() -> Bool {
+        applyTopicsWork?.cancel()
+        applyTopicsWork = nil
+        guard !topicChecks.isEmpty else { return false }
+        let chosen = topicChecks.filter { $0.button.state == .on }.map(\.slug)
+        guard Set(chosen) != Set(Settings.shared.topicSlugs) else { return false }
+        Settings.shared.topicSlugs = chosen  // the feed and slideshow switch over
+        return true
+    }
+
+    /// Runs when the panel closes: applies anything still waiting.
     func commit() {
         let newKey = keyField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         if !newKey.isEmpty { Unsplash.saveKey(newKey) }
-        if !topicChecks.isEmpty {
-            let chosen = topicChecks.filter { $0.button.state == .on }.map(\.slug)
-            if Set(chosen) != Set(startTopics) {
-                Settings.shared.topicSlugs = chosen  // the feed resets itself
-                return
-            }
-        }
+        if applyTopics() { return }
         if !newKey.isEmpty {
             feed.reset()
             TopicStore.shared.refresh { _ in }
