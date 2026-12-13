@@ -10,7 +10,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 
 ### The slideshow
 - **Full-screen photos on every display**, each screen showing a different photo.
-- **A slow drift** on each photo, and a **transition** of your choice between them.
+- **A slow drift** on each photo, and a **transition** of your choice between them. The drift is **smart**: it zooms in gently on the photo's subject (the bird, the peak, the lighthouse), found on the Mac by Apple's Vision, so nothing is sent anywhere. When nothing stands out, it drifts toward a random point as before.
 - **The photo comes first.** The title and photographer credit show for about 3 seconds, then fade away.
 - **Where it was taken.** When the photographer added a location (about two photos in three), it shows under the credit with a 📍 pin. Click it to open the spot in **Google Maps**.
 - **Starts when the Mac is idle**, after the time you choose in Settings (1½ minutes at first). It stays out of the way when the screen is locked or asleep, when the Mac's own screen saver is running, or while a video is playing.

@@ -704,10 +704,23 @@ final class SlideshowView: NSView {
         front.zPosition = 0
         CATransaction.commit()
 
-        // Slow drift: a gentle zoom toward a random point.
+        // Slow drift: a gentle zoom toward the photo's subject (smart drift),
+        // or toward a random point when nothing stands out.
         let zoom: CGFloat = 1.08
-        let dx = CGFloat.random(in: -0.022...0.022) * bounds.width
-        let dy = CGFloat.random(in: -0.022...0.022) * bounds.height
+        var dx = CGFloat.random(in: -0.022...0.022) * bounds.width
+        var dy = CGFloat.random(in: -0.022...0.022) * bounds.height
+        if let focus = item.focus {
+            // Where the subject sits on screen, from the centre, with the
+            // photo filling the screen (some of it cropped away).
+            let fill = max(bounds.width / CGFloat(image.width), bounds.height / CGFloat(image.height))
+            let shown = CGSize(width: CGFloat(image.width) * fill, height: CGFloat(image.height) * fill)
+            let fx = max(-bounds.width / 2, min(bounds.width / 2, (focus.x - 0.5) * shown.width))
+            let fy = max(-bounds.height / 2, min(bounds.height / 2, (focus.y - 0.5) * shown.height))
+            // Zooming in about that point moves it no further than the edge
+            // of the zoomed photo, so no black edge can show.
+            dx = -fx * (zoom - 1) / zoom
+            dy = -fy * (zoom - 1) / zoom
+        }
         driftEnd = CATransform3DTranslate(CATransform3DMakeScale(zoom, zoom, 1), dx, dy, 0)
         let length = Settings.shared.duration + fade + 1
         if paused {

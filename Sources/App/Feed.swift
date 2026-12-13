@@ -11,6 +11,8 @@ final class Feed {
     struct Item {
         let photo: UPhoto
         let image: CGImage
+        /// Where the eye goes first (see Focus), for the drift.
+        var focus: CGPoint? = nil
     }
 
     enum Status: Equatable {
@@ -248,6 +250,7 @@ final class Feed {
                 guard let src = CGImageSourceCreateWithData(d as CFData, nil) else { return nil }
                 return CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
             }
+            let focus = image.flatMap { Focus.point(in: $0) }  // off the main thread
             DispatchQueue.main.async {
                 guard let self, gen == self.generation else { return }
                 self.loading -= 1
@@ -255,7 +258,7 @@ final class Feed {
                     if photo.fromFavorites { self.failedFavorites = 0 }
                     if !cached { PhotoCache.shared.store(photo, imageData: data) }
                     self.remember(photo)
-                    self.deliver(Item(photo: photo, image: image))
+                    self.deliver(Item(photo: photo, image: image, focus: focus))
                 } else if photo.fromFavorites && !cached {
                     // Favorites don't need the API, so a run of failed images
                     // means no connection: pause and use cached copies.
