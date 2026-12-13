@@ -41,6 +41,24 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 ## 🌙 Milestone 3: A real screen saver
 - [ ] Revisit the `.saver` version in `saver-legacy/` so it can be picked in System Settings → Screen Saver, streaming from Unsplash like the app
 
+## ↔️ Parity: Mac app and website
+The same section is kept in both repos' `ROADMAP.md` (`bearhenson/nature-frames` and `bearhenson/nature-frames-web`). Update both when a gap closes.
+
+**Shared already:** Unsplash categories mixed in a shuffled turn (including NASA), the same transitions, filters and time-on-photo steps, credit with photographer, photo, category and Google Maps links, ← → through the last 12 photos, Space to pause, ♥ Favorites (double-click, ♥ button or L; a Favorites category), download with a Markdown credits note, and an offline fallback of the last 100 photos.
+
+**Different on purpose:**
+- Mac only: starts when the Mac is idle, "Play for" hand-over to the screen saver, one photo per display, best-guess locations (they spend the owner's Anthropic credit, so never on the public site).
+- Web only: touch gestures, Home Screen app, full screen with F, keep-the-screen-awake timer.
+- Favorites are kept per device (the Mac app, and each browser), not synced.
+
+**Gaps to close:**
+- [ ] Unsplash production access: both share one demo key (50 requests an hour), and the website's builder spends about 21 of them every 3 hours
+- [ ] Clock or date overlay (both)
+- [ ] Custom search term as a category (both)
+- [ ] Mac: an on-screen Pause / Play button, like the website's (the Mac has Space only)
+- [ ] Mac: pan wide photos on portrait displays, like the website
+- [ ] Same category list: the Mac reads Unsplash's topics live; the website has a fixed list of 21 in `scripts/build-catalogue.mjs`
+
 ## 💡 Ideas parking lot
 - Photo of the day as the desktop wallpaper
 - Seasonal categories (autumn leaves in October, snow in December)
