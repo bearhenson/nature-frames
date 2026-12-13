@@ -235,7 +235,13 @@ final class Unsplash {
         var q = [URLQueryItem(name: "count", value: "30"),
                  URLQueryItem(name: "orientation", value: "landscape"),
                  URLQueryItem(name: "content_filter", value: "high")]
-        if let slug { q.append(URLQueryItem(name: "query", value: TopicStore.shared.searchTerm(for: slug))) }
+        if let slug {
+            if let user = TopicStore.accounts[slug] {
+                q.append(URLQueryItem(name: "username", value: user))   // e.g. NASA's own photos
+            } else {
+                q.append(URLQueryItem(name: "query", value: TopicStore.shared.searchTerm(for: slug)))
+            }
+        }
         get("/photos/random", q) { r in
             done(r.map { json in
                 ((json as? [[String: Any]]) ?? []).compactMap(UPhoto.init).map { p -> UPhoto in
@@ -286,7 +292,7 @@ final class TopicStore {
 
     init() {
         if let data = UserDefaults.standard.data(forKey: "TopicsCache2"),
-           let t = try? JSONDecoder().decode([Topic].self, from: data) { topics = t }
+           let t = try? JSONDecoder().decode([Topic].self, from: data) { topics = Self.merge(t) }
         if topics.isEmpty { topics = Self.merge([]) }  // usable before the first fetch
     }
 
@@ -305,7 +311,24 @@ final class TopicStore {
         Topic(id: "aeu6rL-j6ew", slug: "business-work", title: "Business & Work"),
         Topic(id: "R_Fyn-Gwtlw", slug: "interiors", title: "Interiors"),
         Topic(id: "BJJMtteDJA4", slug: "current-events", title: "Current Events"),
+        Topic(id: "account-nasa", slug: "nasa", title: "NASA"),
     ]
+
+    /// Categories that are an Unsplash account's own photos rather than a
+    /// topic: category slug -> Unsplash username.
+    static let accounts: [String: String] = ["nasa": "nasa"]
+
+    /// Where "More … photos" links go: the topic page, or the account's page.
+    func pageURL(for slug: String) -> String {
+        if let user = Self.accounts[slug] { return "https://unsplash.com/@\(user)" }
+        return "https://unsplash.com/t/\(slug)"
+    }
+
+    /// "More nature photos", "More NASA photos"
+    func moreTitle(for slug: String) -> String {
+        let t = title(for: slug) ?? slug
+        return "More \(Self.accounts[slug] != nil ? t : t.lowercased()) photos"
+    }
 
     /// Featured photo topics (illustration topics left out) plus the extras.
     private static func merge(_ featured: [Topic]) -> [Topic] {

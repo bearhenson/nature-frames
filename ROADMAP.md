@@ -22,6 +22,7 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] "Play for" in Settings: how long before the Mac's screen saver takes over
 - [x] Time on each photo in steps from 10 seconds to 30 minutes
 - [x] Save button: the full-size photo plus a Markdown note of credits and links, in Downloads › Nature Frames
+- [x] NASA category (NASA's own Unsplash account)
 
 ## 🎯 Milestone 1: Easier to share
 - [ ] Apply for Unsplash **production** access (higher rate limit) once the app is ready to share

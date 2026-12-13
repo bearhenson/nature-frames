@@ -276,9 +276,9 @@ final class CreditView: NSView {
             ("More by \(photo.photographer)", Unsplash.withUTM(photo.profileURL)),
             ("This photo & related images", Unsplash.withUTM(photo.pageURL)),
         ]
-        if let topicSlug, let topicTitle {
-            links.append(("More \(topicTitle.lowercased()) photos",
-                          Unsplash.withUTM("https://unsplash.com/t/\(topicSlug)")))
+        if let topicSlug, topicTitle != nil {
+            links.append((TopicStore.shared.moreTitle(for: topicSlug),
+                          Unsplash.withUTM(TopicStore.shared.pageURL(for: topicSlug))))
         } else if let search = Self.searchSlug(photo.title) {
             links.append(("More like this",
                           Unsplash.withUTM("https://unsplash.com/s/photos/\(search)?license=free")))

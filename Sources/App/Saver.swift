@@ -81,8 +81,8 @@ enum Saver {
 
         var category: (title: String, url: String)?
         if let slug = photo.sourceTopic ?? photo.topicSlugs.first,
-           let topic = TopicStore.shared.title(for: slug) {
-            category = ("More \(topic.lowercased()) photos on Unsplash", link("https://unsplash.com/t/\(slug)"))
+           TopicStore.shared.title(for: slug) != nil {
+            category = (TopicStore.shared.moreTitle(for: slug) + " on Unsplash", link(TopicStore.shared.pageURL(for: slug)))
         } else if let search = CreditView.searchSlug(photo.title) {
             category = ("More photos like this on Unsplash",
                         link("https://unsplash.com/s/photos/\(search)?license=free"))
