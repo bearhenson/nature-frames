@@ -278,15 +278,16 @@ final class CreditView: NSView {
                                font: .systemFont(ofSize: 15 * s, weight: .regular),
                                accessibility: "No location given. Ask Claude for a best guess")
             ask.toolTip = "The photographer gave no location. Click to ask Claude (Anthropic's AI) "
-                + "for a best guess from the photo. Each guess uses your Anthropic API key "
+                + "for a best guess from the photo, its description and tags, where the photographer "
+                + "is based, and related photos on Unsplash. Each guess uses your Anthropic API key "
                 + "and costs a fraction of a cent; nothing is sent unless you click."
             ask.action = { [weak self] in self?.onGuess?(photo) }
             guessLine = ask
         case .asking?:
-            guessLine = Style.label(Style.text("Looking at the photo for clues…",
+            guessLine = Style.label(Style.text("Looking at the photo and its clues…",
                                                font: .systemFont(ofSize: 15 * s, weight: .regular), alpha: 0.75))
         case .noGuess?:
-            guessLine = Style.label(Style.text("No location given · Claude couldn't tell from the photo",
+            guessLine = Style.label(Style.text("No location given · not enough clues to guess",
                                                font: .systemFont(ofSize: 15 * s, weight: .regular), alpha: 0.7))
         default:
             break
@@ -297,17 +298,24 @@ final class CreditView: NSView {
             lastLine = guessLine
         }
         var place = photo.location
-        if case .guessed(let g)? = guessState { place = g }
+        var guess: LocationGuesser.Guess?
+        if case .guessed(let g, let why)? = guessState { place = g; guess = why }
         if let place, let maps = place.mapsURL {
-            let text = place.guessed ? "Best guess: \(place.name) · no location given" : place.name
+            let text = guess.map { "Best guess: \($0.lead.lowercased()) \(place.name) · \($0.confidenceText)" } ?? place.name
             let link = TextLink(symbol: place.guessed ? "questionmark.circle" : "mappin.and.ellipse", text: text,
                                 font: .systemFont(ofSize: 15 * s, weight: .regular),
                                 accessibility: place.guessed
                                     ? "Best guess: \(place.name). The photographer gave no location. Open in Google Maps"
                                     : "\(place.name), open in Google Maps")
-            link.toolTip = place.guessed
-                ? "The photographer gave no location. This is a best guess from looking at the photo. Open in Google Maps"
-                : "Open in Google Maps"
+            if let guess {
+                var tip = "The photographer gave no location. This is Claude's best guess, so it may be wrong."
+                if let clues = guess.clues, !clues.isEmpty {
+                    tip += "\n\nClues:\n" + clues.map { "• " + $0 }.joined(separator: "\n")
+                }
+                link.toolTip = tip + "\n\nClick to open in Google Maps"
+            } else {
+                link.toolTip = "Open in Google Maps"
+            }
             link.action = { [weak self] in self?.onOpen?(maps) }
             stack.addArrangedSubview(link)
             stack.setCustomSpacing(8 * s, after: byline)

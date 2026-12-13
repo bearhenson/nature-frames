@@ -104,9 +104,13 @@ enum Saver {
         }
         if let place = photo.location, let maps = place.mapsURL {
             lines.append("- **Taken in:** [\(text(place.name))](\(maps.absoluteString)) (Google Maps)")
-        } else if let place = LocationGuesser.shared.guess(for: photo), let maps = place.mapsURL {
-            lines.append("- **Taken in (best guess):** [Probably \(text(place.name))](\(maps.absoluteString)) (Google Maps). "
-                         + "The photographer gave no location; Nature Frames guessed it from the photo, so it may be wrong.")
+        } else if let (place, guess) = LocationGuesser.shared.guess(for: photo), let maps = place.mapsURL {
+            var note = "- **Taken in (best guess):** [\(guess.lead) \(text(place.name))](\(maps.absoluteString)) (Google Maps), "
+                + "\(guess.confidenceText). The photographer gave no location; Nature Frames guessed it, so it may be wrong."
+            if let clues = guess.clues, !clues.isEmpty {
+                note += " Clues: " + clues.map { text($0) }.joined(separator: "; ") + "."
+            }
+            lines.append(note)
         }
         lines += [
             "- **License:** [Unsplash License](\(link("https://unsplash.com/license"))): free to use; credit appreciated",

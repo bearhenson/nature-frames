@@ -36,10 +36,11 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
   Clicking a link opens it in your default browser and closes the slideshow.
 
 ### Best-guess locations
-- About 4 in 10 Unsplash photos come with no location. For those, the credit offers **"Guess where this was taken"**. Click it and Nature Frames asks Claude (Anthropic's AI, using the small, fast Haiku model) to look at the photo and guess.
-- **Only when you click.** Nothing is ever sent to Anthropic automatically, so you decide what your API key spends. While it looks, the line reads "Looking at the photo for clues…".
-- A guess is marked clearly: **"? Best guess: Lofoten, Norway · no location given"**, with a question-mark icon instead of the map pin. It still opens Google Maps, and hovering over it explains that the photographer gave no location. Saved notes say "best guess" too.
-- It only guesses when reasonably confident. For close-ups, skies, animals and scenery that could be anywhere, the line reads "Claude couldn't tell from the photo".
+- About 4 in 10 Unsplash photos come with no location. For those, the credit offers **"Guess where this was taken"**. Click it and Nature Frames asks Claude (Anthropic's AI, using the small, fast Haiku model) to work out where it was taken.
+- **It weighs several clues, not just the picture.** Besides the photo itself, Claude gets its title and description, its tags and collections, where the photographer says they're based, and up to 12 related photos on Unsplash (their titles, descriptions and photographers, marking any by the same photographer). A landmark it recognises or the photographer's own words count most; where the photographer lives counts least, since people travel.
+- **Only when you click.** Nothing is ever sent to Anthropic automatically, so you decide what your API key spends. Each click also makes 2 Unsplash requests for the clues (skipped when fewer than 10 are left this hour, so the slideshow keeps enough). While it looks, the line reads "Looking at the photo and its clues…".
+- A guess is marked clearly, with how sure it is: **"? Best guess: probably Moraine Lake, Canada · fairly sure"**, "possibly … · some clues agree" or "perhaps … · a loose guess", with a question-mark icon instead of the map pin. The less sure it is, the less specific the place (a loose guess may name only a country). It still opens Google Maps, and hovering over it lists the clues Claude relied on. Saved notes include the confidence and clues too.
+- With nothing to go on (close-ups, skies, the Moon), the line reads "not enough clues to guess".
 - Each answer is kept, so a photo is never paid for twice, and browsing back costs nothing. If a lookup fails (offline or busy), you can click to try again.
 - It needs an Anthropic API key: add `ANTHROPIC_API_KEY=...` to the project's `.env` file (see `.env.example`); you can get a key at console.anthropic.com. Each guess costs a fraction of a cent. Without a key, the link doesn't appear and everything else works as before.
 
