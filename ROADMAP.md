@@ -44,20 +44,21 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 ## ↔️ Parity: Mac app and website
 The same section is kept in both repos' `ROADMAP.md` (`bearhenson/nature-frames` and `bearhenson/nature-frames-web`). Update both when a gap closes.
 
-**Shared already:** Unsplash categories mixed in a shuffled turn (including NASA), the same transitions, filters and time-on-photo steps, credit with photographer, photo, category and Google Maps links, ← → through the last 12 photos, Space to pause, ♥ Favorites (double-click, ♥ button or L; a Favorites category), download with a Markdown credits note, and an offline fallback of the last 100 photos.
+**Shared already:** the same 21 categories (Unsplash's featured topics plus a few extras and NASA), mixed in a shuffled turn; the same transitions, filters and time-on-photo steps; credit with photographer, photo, category and Google Maps links; ← → through the last 12 photos; Space or an on-screen button to pause; ♥ Favorites (double-click, ♥ button or L; a Favorites category); download with a Markdown credits note; an optional clock; an offline fallback of the last 100 photos.
 
 **Different on purpose:**
-- Mac only: starts when the Mac is idle, "Play for" hand-over to the screen saver, one photo per display, best-guess locations (they spend the owner's Anthropic credit, so never on the public site).
+- Mac only: starts when the Mac is idle, "Play for" hand-over to the screen saver, one photo per display, best-guess locations (they spend the owner's Anthropic credit, so never on the public site), and your own search categories (on the website each visitor's searches would need their own Unsplash requests).
 - Web only: touch gestures, Home Screen app, full screen with F, keep-the-screen-awake timer.
 - Favorites are kept per device (the Mac app, and each browser), not synced.
+- The Mac reads Unsplash's featured topics live (refreshed weekly); the website's list is fixed in `scripts/build-catalogue.mjs`. They match today; if Unsplash changes its featured topics, update the website's list to match.
 
 **Gaps to close:**
-- [ ] Unsplash production access: both share one demo key (50 requests an hour), and the website's builder spends about 21 of them every 3 hours
-- [ ] Clock or date overlay (both)
-- [ ] Custom search term as a category (both)
-- [ ] Mac: an on-screen Pause / Play button, like the website's (the Mac has Space only)
-- [ ] Mac: pan wide photos on portrait displays, like the website
-- [ ] Same category list: the Mac reads Unsplash's topics live; the website has a fixed list of 21 in `scripts/build-catalogue.mjs`
+- [ ] Unsplash production access: both share one demo key (50 requests an hour), and the website's builder spends about 21 of them every 3 hours. Only the owner can apply, on the Unsplash developer dashboard.
+- [ ] Clock or date overlay (Mac: nature-frames#6, web: nature-frames-web#3)
+- [ ] Mac: an on-screen Pause / Play button, like the website's (nature-frames#4)
+- [ ] Mac: pan wide photos on portrait displays, like the website (nature-frames#5)
+- [x] Custom search term as a category: Mac (nature-frames#7); not on the website, see above
+- [x] Same category list (they match; see above)
 
 ## 💡 Ideas parking lot
 - Photo of the day as the desktop wallpaper
