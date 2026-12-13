@@ -90,6 +90,4 @@ The same section is kept in both repos' `ROADMAP.md` (`bearhenson/nature-frames`
 - [x] Same category list (they match; see above)
 
 ## 💡 Ideas parking lot
-- Photo of the day as the desktop wallpaper
-- Seasonal categories (autumn leaves in October, snow in December)
 - Search for any word as a category ("lighthouses", "foxes")
