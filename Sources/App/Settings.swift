@@ -78,6 +78,15 @@ final class Settings {
         set { d.set(newValue, forKey: "Topics"); post(Self.topicsChanged) }
     }
 
+    /// Words the viewer added as their own categories ("lighthouses"), most
+    /// recent first. Each is chosen as the category slug "search:<words>".
+    var searches: [String] {
+        get { d.stringArray(forKey: "Searches") ?? [] }
+        set { d.set(Array(newValue.prefix(Self.searchesKept)), forKey: "Searches") }
+    }
+    static let searchesKept = 8
+    static let searchPrefix = "search:"
+
     /// Seconds the Mac must be idle before the slideshow starts by itself;
     /// 0 means never. Read by the natureframes-idle helper.
     var idleSeconds: Double {

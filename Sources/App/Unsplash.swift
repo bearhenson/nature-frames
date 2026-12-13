@@ -335,6 +335,10 @@ final class TopicStore {
 
     /// Where "More … photos" links go: the topic page, or the account's page.
     func pageURL(for slug: String) -> String {
+        if let words = Self.searchWords(slug) {
+            let q = words.split(separator: " ").joined(separator: "-")
+            return "https://unsplash.com/s/photos/\(q.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? q)"
+        }
         if let user = Self.accounts[slug] { return "https://unsplash.com/@\(user)" }
         return "https://unsplash.com/t/\(slug)"
     }
@@ -367,8 +371,14 @@ final class TopicStore {
         }
     }
 
+    /// The words of a category the viewer added ("search:foxes" -> "foxes").
+    static func searchWords(_ slug: String) -> String? {
+        slug.hasPrefix(Settings.searchPrefix) ? String(slug.dropFirst(Settings.searchPrefix.count)) : nil
+    }
+
     /// Words to search for a category ("Fashion & Beauty" -> "fashion beauty").
     func searchTerm(for slug: String) -> String {
+        if let words = Self.searchWords(slug) { return words }
         let title = title(for: slug) ?? slug
         return title.lowercased().replacingOccurrences(of: "&", with: " ")
             .split(separator: " ").joined(separator: " ")
@@ -376,6 +386,7 @@ final class TopicStore {
 
     /// The topic's name, or one made from its slug ("street-photography" -> "Street Photography").
     func title(for slug: String) -> String? {
-        topics.first { $0.slug == slug }?.title ?? slug.replacingOccurrences(of: "-", with: " ").capitalized
+        if let words = Self.searchWords(slug) { return words.prefix(1).uppercased() + words.dropFirst() }
+        return topics.first { $0.slug == slug }?.title ?? slug.replacingOccurrences(of: "-", with: " ").capitalized
     }
 }
