@@ -232,6 +232,18 @@ final class SettingsPanel: NSVisualEffectView {
         clockControl.widthAnchor.constraint(equalToConstant: 360 * s).isActive = true
         stack.addArrangedSubview(clockControl)
         stack.setCustomSpacing(22 * s, after: clockControl)
+        // Several displays
+        if NSScreen.screens.count > 1 {
+            stack.addArrangedSubview(header("Several displays", "from the next time the slideshow starts"))
+            let span = NSButton(checkboxWithTitle: "One photo spread across all the displays, as a panorama",
+                                target: self, action: #selector(spanChanged(_:)))
+            span.state = Settings.shared.spanDisplays ? .on : .off
+            span.font = .systemFont(ofSize: 12.5 * s)
+            stack.addArrangedSubview(span)
+            stack.setCustomSpacing(22 * s, after: span)
+        } else {
+            stack.setCustomSpacing(22 * s, after: clockControl)
+        }
 
         // Access key (hidden for now)
         if Self.showKeyField {
@@ -355,6 +367,10 @@ final class SettingsPanel: NSVisualEffectView {
     @objc private func clockChanged() {
         let i = clockControl.selectedSegment
         if ClockStyle.allCases.indices.contains(i) { Settings.shared.clock = ClockStyle.allCases[i] }
+    }
+
+    @objc private func spanChanged(_ sender: NSButton) {
+        Settings.shared.spanDisplays = sender.state == .on
     }
 
     @objc private func done() { onClose?() }
