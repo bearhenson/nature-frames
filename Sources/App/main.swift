@@ -1,0 +1,117 @@
+// Nature Frames.app: a full-screen, clickable slideshow of photos streamed from Unsplash.
+// Move the mouse to reveal links; click one to open Unsplash in the default
+// browser. ← and → go to the previous and next photo; Esc closes.
+
+import AppKit
+import IOKit.pwr_mgt
+
+final class SlideWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var windows: [NSWindow] = []
+    private var views: [SlideshowView] = []
+    private var assertion: IOPMAssertionID = 0
+    private var closing = false
+
+    /// How long to keep the display awake while the slideshow runs.
+    private var awakeMinutes: Double {
+        let v = UserDefaults.standard.double(forKey: "KeepDisplayAwakeMinutes")
+        return v > 0 ? v : 10
+    }
+
+    func applicationDidFinishLaunching(_ note: Notification) {
+        // One feed for all screens, so each screen shows a different photo.
+        let feed = Feed()
+
+        for screen in NSScreen.screens {
+            let w = SlideWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            w.setFrame(screen.frame, display: false)
+            w.level = .screenSaver
+            w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+            w.backgroundColor = .black
+            w.isOpaque = true
+            w.hasShadow = false
+            w.acceptsMouseMovedEvents = true
+            w.isReleasedWhenClosed = false
+
+            let v = SlideshowView(frame: NSRect(origin: .zero, size: screen.frame.size), feed: feed)
+            v.onDismiss = { [weak self] in self?.close() }
+            v.onOpen = { [weak self] url in self?.open(url) }
+            w.contentView = v
+            w.makeKeyAndOrderFront(nil)
+            w.makeFirstResponder(v)
+            windows.append(w)
+            views.append(v)
+        }
+        // Stagger screens so they don't change photos in lockstep.
+        for (i, v) in views.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 1.5) { v.start() }
+        }
+
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.presentationOptions = [.hideDock, .hideMenuBar]
+        NSCursor.setHiddenUntilMouseMoves(true)
+        keepDisplayAwake()
+
+        // Get out of the way when the Mac locks, sleeps or starts its own screen saver.
+        let dnc = DistributedNotificationCenter.default()
+        for name in ["com.apple.screenIsLocked", "com.apple.screensaver.didstart"] {
+            dnc.addObserver(self, selector: #selector(systemTookOver), name: .init(name), object: nil)
+        }
+        let wnc = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.willSleepNotification,
+                     NSWorkspace.sessionDidResignActiveNotification] {
+            wnc.addObserver(self, selector: #selector(systemTookOver), name: name, object: nil)
+        }
+    }
+
+    private func keepDisplayAwake() {
+        IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleDisplaySleep as CFString,
+                                    IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                                    "Nature Frames slideshow" as CFString, &assertion)
+        // After a while, let normal display sleep take over (the app quits when it does).
+        DispatchQueue.main.asyncAfter(deadline: .now() + awakeMinutes * 60) { [weak self] in
+            self?.releaseAssertion()
+        }
+    }
+
+    private func releaseAssertion() {
+        if assertion != 0 { IOPMAssertionRelease(assertion); assertion = 0 }
+    }
+
+    @objc private func systemTookOver() { NSApp.terminate(nil) }
+
+    private func open(_ url: URL) {
+        guard !closing else { return }
+        closing = true
+        views.forEach { $0.stop() }
+        windows.forEach { $0.orderOut(nil) }
+        NSApp.presentationOptions = []
+        NSWorkspace.shared.open(url)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { NSApp.terminate(nil) }
+    }
+
+    private func close() {
+        guard !closing else { return }
+        closing = true
+        views.forEach { $0.stop() }
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.4
+            windows.forEach { $0.animator().alphaValue = 0 }
+        }, completionHandler: { NSApp.terminate(nil) })
+    }
+
+    func applicationWillTerminate(_ note: Notification) {
+        releaseAssertion()
+        NSApp.presentationOptions = []
+    }
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()

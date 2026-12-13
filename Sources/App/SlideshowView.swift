@@ -1,0 +1,663 @@
+// The full-screen slideshow: photos with a slow drift and cross-fade, a
+// credit that shows for a few seconds per photo, and controls (links,
+// settings) that appear when the mouse moves.
+
+import AppKit
+import QuartzCore
+
+// MARK: - Text styles
+
+enum Style {
+    static func serif(_ size: CGFloat, _ weight: NSFont.Weight) -> NSFont {
+        let base = NSFont.systemFont(ofSize: size, weight: weight)
+        if let d = base.fontDescriptor.withDesign(.serif), let f = NSFont(descriptor: d, size: size) { return f }
+        return base
+    }
+
+    static func text(_ s: String, font: NSFont, alpha: CGFloat = 1, kern: CGFloat = 0) -> NSAttributedString {
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.55)
+        shadow.shadowBlurRadius = font.pointSize * 0.4
+        shadow.shadowOffset = .zero
+        return NSAttributedString(string: s, attributes: [
+            .font: font, .foregroundColor: NSColor.white.withAlphaComponent(alpha),
+            .kern: kern, .shadow: shadow,
+        ])
+    }
+
+    static func label(_ s: NSAttributedString) -> NSTextField {
+        let l = NSTextField(labelWithAttributedString: s)
+        l.lineBreakMode = .byTruncatingTail
+        l.maximumNumberOfLines = 1
+        return l
+    }
+}
+
+// MARK: - Pill button (links and the settings gear)
+
+final class PillButton: NSView {
+    var action: (() -> Void)?
+    private var tracking: NSTrackingArea?
+    private let round: Bool
+
+    init(title: String? = nil, symbol: String? = nil, size: CGFloat, accessibility: String) {
+        round = title == nil
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerCurve = .continuous
+        layer?.borderWidth = 1
+        setHover(false)
+
+        let content: NSView
+        if let title {
+            content = Style.label(Style.text(title + "  ↗", font: .systemFont(ofSize: size, weight: .medium)))
+        } else {
+            let iv = NSImageView()
+            let cfg = NSImage.SymbolConfiguration(pointSize: size * 1.25, weight: .medium)
+            iv.image = NSImage(systemSymbolName: symbol ?? "gearshape", accessibilityDescription: accessibility)?
+                .withSymbolConfiguration(cfg)
+            iv.contentTintColor = .white
+            content = iv
+        }
+        content.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(content)
+        if round {
+            let side = size * 2.7
+            NSLayoutConstraint.activate([
+                widthAnchor.constraint(equalToConstant: side), heightAnchor.constraint(equalToConstant: side),
+                content.centerXAnchor.constraint(equalTo: centerXAnchor),
+                content.centerYAnchor.constraint(equalTo: centerYAnchor),
+            ])
+        } else {
+            NSLayoutConstraint.activate([
+                content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: size * 1.1),
+                content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -size * 1.1),
+                content.topAnchor.constraint(equalTo: topAnchor, constant: size * 0.55),
+                content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -size * 0.55),
+            ])
+        }
+        setAccessibilityElement(true)
+        setAccessibilityRole(round ? .button : .link)
+        setAccessibilityLabel(accessibility)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layout() {
+        super.layout()
+        layer?.cornerRadius = bounds.height / 2
+    }
+
+    private func setHover(_ on: Bool) {
+        layer?.backgroundColor = NSColor.black.withAlphaComponent(on ? 0.45 : 0.28).cgColor
+        layer?.borderColor = NSColor.white.withAlphaComponent(on ? 0.75 : 0.35).cgColor
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let t = tracking { removeTrackingArea(t) }
+        let t = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .cursorUpdate],
+                               owner: self, userInfo: nil)
+        addTrackingArea(t)
+        tracking = t
+    }
+
+    override func mouseEntered(with event: NSEvent) { setHover(true) }
+    override func mouseExited(with event: NSEvent) { setHover(false) }
+    override func cursorUpdate(with event: NSEvent) { NSCursor.pointingHand.set() }
+    override func mouseDown(with event: NSEvent) { setHover(true) }
+    override func mouseUp(with event: NSEvent) {
+        if bounds.contains(convert(event.locationInWindow, from: nil)) { action?() }
+    }
+    override func accessibilityPerformPress() -> Bool { action?(); return true }
+}
+
+// MARK: - Credit
+
+final class CreditView: NSView {
+    var onOpen: ((URL) -> Void)?
+    let stack = NSStackView()
+    private let linkRow = NSStackView()
+    private let scale: CGFloat
+
+    override init(frame: NSRect) {
+        scale = max(0.35, min(frame.height / 1000, 2))
+        super.init(frame: frame)
+        wantsLayer = true
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 6 * scale
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        linkRow.orientation = .horizontal
+        linkRow.spacing = 10 * scale
+        linkRow.alphaValue = 0
+        let margin = 64 * scale
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: margin),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -margin * 0.85),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -margin),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    // Clicks on empty areas fall through to the slideshow.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return hit === self || hit === stack ? nil : hit
+    }
+
+    func show(_ photo: UPhoto) {
+        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        linkRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        let s = scale
+
+        let selected = Settings.shared.topicSlugs
+        let topicSlug = photo.sourceTopic ?? photo.topicSlugs.first { selected.contains($0) } ?? photo.topicSlugs.first
+        let topicTitle = topicSlug.flatMap { TopicStore.shared.title(for: $0) }
+
+        let kicker = Style.label(Style.text((topicTitle ?? "Unsplash").uppercased(),
+                                            font: .systemFont(ofSize: 12 * s, weight: .semibold),
+                                            alpha: 0.75, kern: 2.4 * s))
+        let title = Style.label(Style.text(photo.title, font: Style.serif(34 * s, .regular)))
+        let byline = Style.label(Style.text("Photo by \(photo.photographer) on Unsplash",
+                                            font: .systemFont(ofSize: 16 * s, weight: .regular), alpha: 0.9))
+        stack.addArrangedSubview(kicker)
+        stack.addArrangedSubview(title)
+        stack.addArrangedSubview(byline)
+        stack.setCustomSpacing(10 * s, after: kicker)
+
+        var links: [(String, URL?)] = [
+            ("More by \(photo.photographer)", Unsplash.withUTM(photo.profileURL)),
+            ("This photo & related images", Unsplash.withUTM(photo.pageURL)),
+        ]
+        if let topicSlug, let topicTitle {
+            links.append(("More \(topicTitle.lowercased()) photos",
+                          Unsplash.withUTM("https://unsplash.com/t/\(topicSlug)")))
+        } else if let search = Self.searchSlug(photo.title) {
+            links.append(("More like this",
+                          Unsplash.withUTM("https://unsplash.com/s/photos/\(search)?license=free")))
+        }
+        for (text, url) in links {
+            guard let url else { continue }
+            let b = PillButton(title: text, size: 13 * s, accessibility: text)
+            b.action = { [weak self] in self?.onOpen?(url) }
+            linkRow.addArrangedSubview(b)
+        }
+        stack.addArrangedSubview(linkRow)
+        stack.setCustomSpacing(18 * s, after: byline)
+    }
+
+    func setLinksVisible(_ on: Bool, duration: TimeInterval) {
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = duration
+            linkRow.animator().alphaValue = on ? 1 : 0
+        }
+    }
+
+    /// A few key words from the description, for a "More like this" search.
+    private static func searchSlug(_ title: String) -> String? {
+        let stop: Set<String> = ["a", "an", "the", "of", "in", "on", "with", "and", "at", "during", "near",
+                                 "by", "under", "over", "to", "from", "is", "are", "photo", "photography",
+                                 "view", "daytime", "nighttime", "time", "untitled"]
+        let words = title.lowercased().split { !$0.isLetter }.map(String.init).filter { !stop.contains($0) }
+        let pick = words.prefix(3)
+        return pick.isEmpty ? nil : pick.joined(separator: "-")
+    }
+}
+
+// MARK: - Slideshow
+
+final class SlideshowView: NSView {
+    let feed: Feed
+    var onDismiss: (() -> Void)?
+    var onOpen: ((URL) -> Void)? { didSet { credit.onOpen = onOpen } }
+
+    /// How long the credit stays up on each new photo, and after the mouse stops.
+    private let creditSeconds: TimeInterval = 3
+    private let fade: TimeInterval = 2.0
+
+    private let stage = NSView()
+    private let photoLayer = CALayer()
+    private var front = CALayer()
+    private var back = CALayer()
+    private let shade = CAGradientLayer()
+    private let credit: CreditView
+    private let chrome = NSStackView()
+    private let gear: PillButton
+    private let statusLabel = NSTextField(wrappingLabelWithString: "")
+    private var settingsPanel: SettingsPanel?
+
+    private var current: Feed.Item?
+    /// Photos already shown on this screen, for the arrow keys.
+    private var shown: [Feed.Item] = []
+    private var shownIndex = -1
+    private let shownLimit = 12
+    private var loadingNext = false
+    private var running = false
+    private var advanceTimer: Timer?
+    private var controlsActive = false
+    private var hideControlsWork: DispatchWorkItem?
+    private var hideCreditWork: DispatchWorkItem?
+    private var tracking: NSTrackingArea?
+    private let s: CGFloat
+
+    init(frame: NSRect, feed: Feed) {
+        self.feed = feed
+        s = max(0.35, min(frame.height / 1000, 2))
+        credit = CreditView(frame: NSRect(origin: .zero, size: frame.size))
+        gear = PillButton(symbol: "gearshape", size: 14 * s, accessibility: "Settings")
+        super.init(frame: frame)
+
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.black.cgColor
+
+        stage.frame = bounds
+        stage.autoresizingMask = [.width, .height]
+        stage.wantsLayer = true
+        addSubview(stage)
+        photoLayer.frame = bounds
+        photoLayer.masksToBounds = true
+        stage.layer?.addSublayer(photoLayer)
+        for l in [back, front] {
+            l.contentsGravity = .resizeAspectFill
+            l.opacity = 0
+            photoLayer.addSublayer(l)
+        }
+        shade.colors = [NSColor.black.withAlphaComponent(0.6).cgColor,
+                        NSColor.black.withAlphaComponent(0.15).cgColor, NSColor.clear.cgColor]
+        shade.locations = [0, 0.22, 0.45]
+        shade.startPoint = CGPoint(x: 0.5, y: 0)
+        shade.endPoint = CGPoint(x: 0.5, y: 1)
+        shade.opacity = 0
+        stage.layer?.addSublayer(shade)
+
+        credit.autoresizingMask = [.width, .height]
+        credit.alphaValue = 0
+        addSubview(credit)
+
+        // Top-right: close hint and settings gear.
+        let hint = Style.label(Style.text("Press Esc to exit   ·   ← → previous / next photo",
+                                          font: .systemFont(ofSize: 12 * s, weight: .regular), alpha: 0.85))
+        let hintPill = NSView()
+        hintPill.wantsLayer = true
+        hintPill.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.38).cgColor
+        hintPill.layer?.cornerRadius = 13 * s
+        hintPill.layer?.cornerCurve = .continuous
+        hint.translatesAutoresizingMaskIntoConstraints = false
+        hintPill.addSubview(hint)
+        NSLayoutConstraint.activate([
+            hint.leadingAnchor.constraint(equalTo: hintPill.leadingAnchor, constant: 14 * s),
+            hint.trailingAnchor.constraint(equalTo: hintPill.trailingAnchor, constant: -14 * s),
+            hint.topAnchor.constraint(equalTo: hintPill.topAnchor, constant: 6 * s),
+            hint.bottomAnchor.constraint(equalTo: hintPill.bottomAnchor, constant: -6 * s),
+        ])
+        gear.action = { [weak self] in self?.toggleSettings() }
+        chrome.orientation = .horizontal
+        chrome.spacing = 12 * s
+        chrome.alignment = .centerY
+        chrome.addArrangedSubview(hintPill)
+        chrome.addArrangedSubview(gear)
+        chrome.alphaValue = 0
+        chrome.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(chrome)
+
+        statusLabel.attributedStringValue = Style.text("", font: .systemFont(ofSize: 18 * s))
+        statusLabel.alignment = .center
+        statusLabel.translatesAutoresizingMaskIntoConstraints = false
+        statusLabel.isHidden = true
+        addSubview(statusLabel)
+
+        NSLayoutConstraint.activate([
+            chrome.topAnchor.constraint(equalTo: topAnchor, constant: 28 * s),
+            chrome.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -32 * s),
+            statusLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
+            statusLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            statusLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 620 * s),
+        ])
+
+        let nc = NotificationCenter.default
+        nc.addObserver(forName: Settings.filterChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.refilterCurrent()
+        }
+        nc.addObserver(forName: Settings.changed, object: nil, queue: .main) { [weak self] _ in
+            self?.scheduleAdvance()  // new duration takes effect now
+        }
+        nc.addObserver(forName: Feed.statusChanged, object: feed, queue: .main) { [weak self] _ in
+            self?.updateStatus()
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        photoLayer.frame = bounds
+        // Set bounds/position, not frame: the photos carry a zoom transform,
+        // and setting frame on a transformed layer would shrink it.
+        for l in [front, back] {
+            l.bounds = CGRect(origin: .zero, size: bounds.size)
+            l.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        }
+        shade.frame = bounds
+        CATransaction.commit()
+    }
+
+    // MARK: Running
+
+    func start() {
+        guard !running else { return }
+        running = true
+        let scale = window?.backingScaleFactor ?? 2
+        feed.target = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+        updateStatus()
+        advance()
+        flashHint()
+        // NF_OPEN_SETTINGS=1 opens Settings at launch (for testing and screenshots).
+        if ProcessInfo.processInfo.environment["NF_OPEN_SETTINGS"] != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+                self?.activateControls()
+                if self?.settingsPanel == nil { self?.toggleSettings() }
+            }
+        }
+    }
+
+    func stop() {
+        running = false
+        advanceTimer?.invalidate()
+        advanceTimer = nil
+    }
+
+    /// Next photo: forward through photos already shown (after going back
+    /// with ←), otherwise a new one from the feed.
+    private func advance() {
+        guard running else { return }
+        if shownIndex < shown.count - 1 {
+            shownIndex += 1
+            show(shown[shownIndex])
+            return
+        }
+        guard !loadingNext else { return }
+        loadingNext = true
+        feed.next { [weak self] item in
+            guard let self else { return }
+            self.loadingNext = false
+            guard self.running else { return }
+            self.shown.append(item)
+            if self.shown.count > self.shownLimit { self.shown.removeFirst(self.shown.count - self.shownLimit) }
+            self.shownIndex = self.shown.count - 1
+            self.show(item)
+        }
+    }
+
+    /// Previous photo, from the last few shown on this screen.
+    private func goBack() {
+        guard running, shownIndex > 0 else { return }
+        shownIndex -= 1
+        show(shown[shownIndex])
+    }
+
+    private func show(_ item: Feed.Item) {
+        let filter = Settings.shared.filter
+        DispatchQueue.global(qos: .userInitiated).async {
+            let image = Filters.apply(filter, to: item.image)
+            DispatchQueue.main.async {
+                guard self.running else { return }
+                self.present(item, image)
+                self.scheduleAdvance()
+            }
+        }
+    }
+
+    private func scheduleAdvance() {
+        guard running, current != nil else { return }
+        advanceTimer?.invalidate()
+        let t = Timer(timeInterval: Settings.shared.duration, repeats: false) { [weak self] _ in self?.advance() }
+        RunLoop.main.add(t, forMode: .common)
+        advanceTimer = t
+    }
+
+    private func updateStatus() {
+        let text: String?
+        switch feed.status {
+        case .ok: text = current == nil ? "Finding photos on Unsplash…" : nil
+        case .noKey: text = "No Unsplash access key found. See the README to add one."
+        case .badKey: text = "Unsplash didn't accept the access key. See the README."
+        case .offline: text = current == nil ? "Can't reach Unsplash right now. Trying again shortly…" : nil
+        case .rateLimited: text = current == nil ? "Unsplash's hourly limit is used up. Photos resume shortly." : nil
+        }
+        statusLabel.attributedStringValue = Style.text(text ?? "", font: .systemFont(ofSize: 18 * s), alpha: 0.85)
+        statusLabel.isHidden = text == nil
+    }
+
+    // MARK: Presenting photos
+
+    private func present(_ item: Feed.Item, _ image: CGImage) {
+        current = item
+        updateStatus()
+        let incoming = back
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        incoming.removeAllAnimations()
+        incoming.contents = image
+        incoming.transform = CATransform3DIdentity
+        incoming.bounds = CGRect(origin: .zero, size: bounds.size)
+        incoming.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        incoming.zPosition = 1
+        front.zPosition = 0
+        CATransaction.commit()
+
+        // Slow drift: a gentle zoom toward a random point.
+        let zoom: CGFloat = 1.08
+        let dx = CGFloat.random(in: -0.022...0.022) * bounds.width
+        let dy = CGFloat.random(in: -0.022...0.022) * bounds.height
+        let end = CATransform3DTranslate(CATransform3DMakeScale(zoom, zoom, 1), dx, dy, 0)
+        let drift = CABasicAnimation(keyPath: "transform")
+        drift.fromValue = CATransform3DIdentity
+        drift.toValue = end
+        drift.duration = Settings.shared.duration + fade + 1
+        incoming.transform = end
+        incoming.add(drift, forKey: "drift")
+
+        let fadeIn = CABasicAnimation(keyPath: "opacity")
+        fadeIn.fromValue = 0
+        fadeIn.toValue = 1
+        fadeIn.duration = fade
+        fadeIn.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        incoming.opacity = 1
+        incoming.add(fadeIn, forKey: "fade")
+
+        let outgoing = front
+        DispatchQueue.main.asyncAfter(deadline: .now() + fade) { [weak self] in
+            guard let self else { return }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            if outgoing !== self.front { outgoing.opacity = 0 }
+            CATransaction.commit()
+        }
+        front = incoming
+        back = outgoing
+
+        // The credit for the new photo shows briefly, then fades away.
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = credit.alphaValue > 0 ? 0.5 : 0
+            credit.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            guard let self else { return }
+            self.credit.show(item.photo)
+            self.credit.setLinksVisible(self.controlsActive, duration: 0)
+            self.setOverlay(visible: true, duration: 1.0)
+            if !self.controlsActive { self.scheduleCreditHide(after: self.creditSeconds + 1.0) }
+        })
+    }
+
+    private func refilterCurrent() {
+        guard let item = current else { return }
+        let filter = Settings.shared.filter
+        let layer = front
+        DispatchQueue.global(qos: .userInitiated).async {
+            let shown = Filters.apply(filter, to: item.image)
+            DispatchQueue.main.async {
+                let t = CATransition()
+                t.type = .fade
+                t.duration = 0.6
+                layer.add(t, forKey: "refilter")
+                layer.contents = shown
+            }
+        }
+    }
+
+    /// The credit text and the dark shade behind it fade together.
+    private func setOverlay(visible: Bool, duration: TimeInterval) {
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = duration
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            credit.animator().alphaValue = visible ? 1 : 0
+        }
+        let a = CABasicAnimation(keyPath: "opacity")
+        a.fromValue = shade.presentation()?.opacity ?? shade.opacity
+        a.toValue = visible ? 1 : 0
+        a.duration = duration
+        shade.opacity = visible ? 1 : 0
+        shade.add(a, forKey: "opacity")
+    }
+
+    private func scheduleCreditHide(after seconds: TimeInterval) {
+        hideCreditWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            guard let self, !self.controlsActive else { return }
+            self.setOverlay(visible: false, duration: 1.6)
+        }
+        hideCreditWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: w)
+    }
+
+    // MARK: Controls
+
+    private func activateControls() {
+        hideCreditWork?.cancel()
+        if !controlsActive {
+            controlsActive = true
+            if current != nil { setOverlay(visible: true, duration: 0.4) }
+            credit.setLinksVisible(true, duration: 0.4)
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.4
+                chrome.animator().alphaValue = 1
+            }
+        }
+        scheduleControlsHide(after: creditSeconds)
+    }
+
+    /// Shows just the top-right hint (Esc to exit, arrows) for a few seconds.
+    private func flashHint() {
+        guard !controlsActive else { return }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.4
+            chrome.animator().alphaValue = 1
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + creditSeconds + 2) { [weak self] in
+            guard let self, !self.controlsActive else { return }
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 1.6
+                self.chrome.animator().alphaValue = 0
+            }
+        }
+    }
+
+    private func scheduleControlsHide(after seconds: TimeInterval) {
+        hideControlsWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in self?.deactivateControls() }
+        hideControlsWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: w)
+    }
+
+    private func deactivateControls() {
+        // Stay up while Settings is open or the pointer rests on a control.
+        if settingsPanel != nil || pointerOverControls() {
+            scheduleControlsHide(after: 1)
+            return
+        }
+        controlsActive = false
+        setOverlay(visible: false, duration: 1.6)
+        credit.setLinksVisible(false, duration: 1.6)
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 1.6
+            chrome.animator().alphaValue = 0
+        }
+        NSCursor.setHiddenUntilMouseMoves(true)
+    }
+
+    private func pointerOverControls() -> Bool {
+        guard let window else { return false }
+        let p = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        let creditRect = credit.convert(credit.stack.frame, to: self).insetBy(dx: -20, dy: -20)
+        return creditRect.contains(p) || chrome.frame.insetBy(dx: -20, dy: -20).contains(p)
+    }
+
+    private func toggleSettings() {
+        if let panel = settingsPanel {
+            panel.commit()
+            panel.removeFromSuperview()
+            settingsPanel = nil
+            window?.makeFirstResponder(self)
+            scheduleControlsHide(after: creditSeconds)
+            return
+        }
+        let panel = SettingsPanel(scale: s, feed: feed)
+        panel.onClose = { [weak self] in self?.toggleSettings() }
+        panel.translatesAutoresizingMaskIntoConstraints = false
+        panel.alphaValue = 0
+        addSubview(panel)
+        NSLayoutConstraint.activate([
+            panel.centerXAnchor.constraint(equalTo: centerXAnchor),
+            panel.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+        settingsPanel = panel
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.3
+            panel.animator().alphaValue = 1
+        }
+    }
+
+    // MARK: Events
+
+    override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let t = tracking { removeTrackingArea(t) }
+        let t = NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect],
+                               owner: self, userInfo: nil)
+        addTrackingArea(t)
+        tracking = t
+    }
+
+    override func mouseMoved(with event: NSEvent) { activateControls() }
+
+    // Only Esc ends the slideshow. Clicks and other keys just show the controls.
+    override func mouseDown(with event: NSEvent) {
+        if settingsPanel != nil { toggleSettings(); return }
+        activateControls()
+    }
+
+    private enum Key { static let esc: UInt16 = 53, left: UInt16 = 123, right: UInt16 = 124 }
+
+    override func keyDown(with event: NSEvent) {
+        if settingsPanel != nil {
+            if event.keyCode == Key.esc { toggleSettings() }
+            return
+        }
+        switch event.keyCode {
+        case Key.esc: onDismiss?()
+        case Key.left: goBack()
+        case Key.right: advance()
+        default: activateControls()
+        }
+    }
+
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .arrow) }
+}

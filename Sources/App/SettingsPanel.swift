@@ -1,0 +1,232 @@
+// The Settings panel, shown over the slideshow from the gear button:
+// photo duration, Unsplash categories (topics) and photo filter.
+// The access key field is hidden for now (see `showKeyField`); the key comes
+// from the project's .env file.
+
+import AppKit
+
+final class SettingsPanel: NSVisualEffectView {
+    /// Set to true to show the Unsplash access key field again.
+    static let showKeyField = false
+
+    var onClose: (() -> Void)?
+
+    private let feed: Feed
+    private let s: CGFloat
+    private let durationSlider = NSSlider()
+    private let durationValue = NSTextField(labelWithString: "")
+    private let topicsBox = NSStackView()
+    private var topicChecks: [(slug: String, button: NSButton)] = []
+    private let filterControl: NSSegmentedControl
+    private let keyField = NSSecureTextField()
+    private let keyStatus = NSTextField(labelWithString: "")
+    private let startTopics: [String]
+
+    init(scale: CGFloat, feed: Feed) {
+        self.feed = feed
+        s = max(0.8, min(scale, 1.4))
+        startTopics = Settings.shared.topicSlugs
+        filterControl = NSSegmentedControl(labels: PhotoFilter.allCases.map(\.title),
+                                           trackingMode: .selectOne, target: nil, action: nil)
+        super.init(frame: .zero)
+        material = .hudWindow
+        blendingMode = .withinWindow
+        state = .active
+        appearance = NSAppearance(named: .darkAqua)
+        wantsLayer = true
+        layer?.cornerRadius = 20
+        layer?.cornerCurve = .continuous
+        layer?.masksToBounds = true
+        layer?.borderWidth = 1
+        layer?.borderColor = NSColor.white.withAlphaComponent(0.12).cgColor
+        build()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    // Clicks inside the panel stay in the panel.
+    override func mouseDown(with event: NSEvent) {}
+    override func cancelOperation(_ sender: Any?) { onClose?() }
+
+    private func header(_ text: String, _ note: String? = nil) -> NSView {
+        let title = NSTextField(labelWithString: text)
+        title.font = .systemFont(ofSize: 13 * s, weight: .semibold)
+        title.textColor = .white
+        guard let note else { return title }
+        let n = NSTextField(labelWithString: note)
+        n.font = .systemFont(ofSize: 11.5 * s)
+        n.textColor = .secondaryLabelColor
+        let row = NSStackView(views: [title, n])
+        row.spacing = 8
+        row.alignment = .firstBaseline
+        return row
+    }
+
+    private func build() {
+        let stack = NSStackView()
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 10 * s
+        stack.edgeInsets = NSEdgeInsets(top: 26 * s, left: 30 * s, bottom: 24 * s, right: 30 * s)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            widthAnchor.constraint(equalToConstant: 660 * s),
+        ])
+
+        let title = NSTextField(labelWithString: "Settings")
+        title.font = Style.serif(26 * s, .regular)
+        title.textColor = .white
+        stack.addArrangedSubview(title)
+        stack.setCustomSpacing(18 * s, after: title)
+
+        // Duration
+        stack.addArrangedSubview(header("Time on each photo"))
+        durationSlider.minValue = 5
+        durationSlider.maxValue = 120
+        durationSlider.doubleValue = Settings.shared.duration
+        durationSlider.isContinuous = true
+        durationSlider.target = self
+        durationSlider.action = #selector(durationChanged)
+        durationSlider.controlSize = .regular
+        durationSlider.widthAnchor.constraint(equalToConstant: 460 * s).isActive = true
+        durationValue.font = .monospacedDigitSystemFont(ofSize: 13 * s, weight: .regular)
+        durationValue.textColor = .white
+        updateDurationLabel()
+        let durRow = NSStackView(views: [durationSlider, durationValue])
+        durRow.spacing = 14 * s
+        stack.addArrangedSubview(durRow)
+        stack.setCustomSpacing(20 * s, after: durRow)
+
+        // Categories
+        stack.addArrangedSubview(header("Categories", "Unsplash topics · none checked shows any photo"))
+        topicsBox.orientation = .vertical
+        topicsBox.alignment = .leading
+        stack.addArrangedSubview(topicsBox)
+        stack.setCustomSpacing(20 * s, after: topicsBox)
+        let loading = NSTextField(labelWithString: "Loading categories from Unsplash…")
+        loading.textColor = .secondaryLabelColor
+        topicsBox.addArrangedSubview(loading)
+        TopicStore.shared.refresh { [weak self] topics in self?.showTopics(topics) }
+
+        // Filter
+        stack.addArrangedSubview(header("Filter"))
+        filterControl.selectedSegment = PhotoFilter.allCases.firstIndex(of: Settings.shared.filter) ?? 0
+        filterControl.target = self
+        filterControl.action = #selector(filterChanged)
+        filterControl.segmentDistribution = .fillEqually
+        filterControl.widthAnchor.constraint(equalToConstant: 600 * s).isActive = true
+        stack.addArrangedSubview(filterControl)
+        stack.setCustomSpacing(22 * s, after: filterControl)
+
+        // Access key (hidden for now)
+        if Self.showKeyField {
+        stack.addArrangedSubview(header("Unsplash access key"))
+        keyField.placeholderString = Unsplash.shared.key == nil
+            ? "Paste your Unsplash Access Key"
+            : "Using your saved key · paste a new one to replace it"
+        keyField.widthAnchor.constraint(equalToConstant: 600 * s).isActive = true
+        keyField.target = self
+        keyField.action = #selector(done)
+        stack.addArrangedSubview(keyField)
+        keyStatus.font = .systemFont(ofSize: 11.5 * s)
+        keyStatus.textColor = .secondaryLabelColor
+        updateKeyStatus()
+        stack.addArrangedSubview(keyStatus)
+        stack.setCustomSpacing(22 * s, after: keyStatus)
+        }
+
+        // Done
+        let doneButton = NSButton(title: "Done", target: self, action: #selector(done))
+        doneButton.keyEquivalent = "\r"
+        doneButton.bezelStyle = .rounded
+        doneButton.controlSize = .large
+        let spacer = NSView()
+        let buttons = NSStackView(views: [spacer, doneButton])
+        buttons.translatesAutoresizingMaskIntoConstraints = false
+        stack.addArrangedSubview(buttons)
+        buttons.widthAnchor.constraint(equalToConstant: 600 * s).isActive = true
+    }
+
+    private func showTopics(_ topics: [Topic]) {
+        topicsBox.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        topicChecks.removeAll()
+        guard !topics.isEmpty else {
+            let l = NSTextField(labelWithString: Unsplash.shared.key == nil
+                                ? "No Unsplash access key found, so categories can't load."
+                                : "Couldn't load categories from Unsplash. Try again later.")
+            l.textColor = .secondaryLabelColor
+            topicsBox.addArrangedSubview(l)
+            return
+        }
+        let selected = Set(Settings.shared.topicSlugs)
+        let columns = 4
+        let grid = NSGridView()
+        grid.rowSpacing = 7 * s
+        grid.columnSpacing = 14 * s
+        var row: [NSView] = []
+        for t in topics.sorted(by: { $0.title < $1.title }) {
+            let b = NSButton(checkboxWithTitle: t.title, target: nil, action: nil)
+            b.state = selected.contains(t.slug) ? .on : .off
+            b.font = .systemFont(ofSize: 12.5 * s)
+            b.widthAnchor.constraint(equalToConstant: 138 * s).isActive = true
+            b.lineBreakMode = .byTruncatingTail
+            topicChecks.append((t.slug, b))
+            row.append(b)
+            if row.count == columns { grid.addRow(with: row); row = [] }
+        }
+        if !row.isEmpty {
+            while row.count < columns { row.append(NSView()) }
+            grid.addRow(with: row)
+        }
+        topicsBox.addArrangedSubview(grid)
+    }
+
+    private func updateDurationLabel() {
+        let v = Int(durationSlider.doubleValue.rounded())
+        durationValue.stringValue = v < 60 ? "\(v) seconds"
+            : (v % 60 == 0 ? "\(v / 60) min" : "\(v / 60) min \(v % 60) s")
+    }
+
+    private func updateKeyStatus() {
+        var text = Unsplash.shared.keySource
+        if let n = Unsplash.shared.remaining { text += " · \(n) API requests left this hour" }
+        keyStatus.stringValue = text
+    }
+
+    @objc private func durationChanged() {
+        let v = durationSlider.doubleValue.rounded()
+        durationSlider.doubleValue = v
+        updateDurationLabel()
+        Settings.shared.duration = v
+    }
+
+    @objc private func filterChanged() {
+        let i = filterControl.selectedSegment
+        if PhotoFilter.allCases.indices.contains(i) { Settings.shared.filter = PhotoFilter.allCases[i] }
+    }
+
+    @objc private func done() { onClose?() }
+
+    /// Applies the categories and key when the panel closes, so changing
+    /// several checkboxes costs one API request, not one per click.
+    func commit() {
+        let newKey = keyField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !newKey.isEmpty { Unsplash.saveKey(newKey) }
+        if !topicChecks.isEmpty {
+            let chosen = topicChecks.filter { $0.button.state == .on }.map(\.slug)
+            if Set(chosen) != Set(startTopics) {
+                Settings.shared.topicSlugs = chosen  // the feed resets itself
+                return
+            }
+        }
+        if !newKey.isEmpty {
+            feed.reset()
+            TopicStore.shared.refresh { _ in }
+        }
+    }
+}

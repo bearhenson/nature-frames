@@ -1,0 +1,35 @@
+# Roadmap
+
+Pick something, open a GitHub Issue for it, and build it with Claude.
+
+## ✅ Milestone 0: Slideshow app (done)
+- [x] Full-screen slideshow on every display, streamed from Unsplash (nothing stored on the Mac)
+- [x] Slow drift and cross-fade between photos
+- [x] Credit shows for about 3 seconds, then fades; the mouse brings it back with links
+- [x] Links to the photographer, the photo and its category on Unsplash
+- [x] Starts after the Mac is idle (LaunchAgent helper)
+- [x] Settings: time on each photo, Unsplash categories, filters (Ansel Adams, Sepia, Moody, Faded Film, Vintage)
+- [x] ← and → for the previous and next photo
+- [x] Only Esc ends the slideshow, with an on-screen hint
+- [x] The access key field is hidden from Settings (the key comes from `.env`)
+
+## 🎯 Milestone 1: Easier to share
+- [ ] Apply for Unsplash **production** access (higher rate limit) once the app is ready to share
+- [ ] A way for other people to install it without the Command Line Tools (a signed, notarized download)
+- [ ] An app icon
+- [ ] A friendly first-run screen for adding an access key, replacing the hidden Settings field
+
+## 🖼️ Milestone 2: The slideshow
+- [ ] Idle time and "keep the display awake" minutes in Settings
+- [ ] Pause and resume (Space bar)
+- [ ] Favorite a photo (♥) and a "Favorites only" slideshow
+- [ ] Arrow keys on every display at once, not only the one in front
+- [ ] Optional clock or date in a corner
+
+## 🌙 Milestone 3: A real screen saver
+- [ ] Revisit the `.saver` version in `saver-legacy/` so it can be picked in System Settings → Screen Saver, streaming from Unsplash like the app
+
+## 💡 Ideas parking lot
+- Photo of the day as the desktop wallpaper
+- Seasonal categories (autumn leaves in October, snow in December)
+- Search for any word as a category ("lighthouses", "foxes")

@@ -1,0 +1,118 @@
+// User settings (stored in the app's preferences) and the photo filters.
+
+import AppKit
+import CoreImage
+
+enum PhotoFilter: String, CaseIterable {
+    case original, anselAdams, sepia, moody, fadedFilm, vintage
+
+    var title: String {
+        switch self {
+        case .original: return "Original"
+        case .anselAdams: return "Ansel Adams"
+        case .sepia: return "Sepia"
+        case .moody: return "Moody"
+        case .fadedFilm: return "Faded Film"
+        case .vintage: return "Vintage"
+        }
+    }
+}
+
+final class Settings {
+    static let shared = Settings()
+    static let changed = Notification.Name("NatureFramesSettingsChanged")
+    static let topicsChanged = Notification.Name("NatureFramesTopicsChanged")
+    static let filterChanged = Notification.Name("NatureFramesFilterChanged")
+
+    static let defaultTopics = ["nature", "animals"]
+    private let d = UserDefaults.standard
+
+    /// Seconds each photo stays on screen.
+    var duration: Double {
+        get { let v = d.double(forKey: "PhotoSeconds"); return v >= 4 ? v : 15 }
+        set { d.set(newValue, forKey: "PhotoSeconds"); post(Self.changed) }
+    }
+
+    /// Unsplash topic slugs to show; empty means any photo.
+    var topicSlugs: [String] {
+        get { d.stringArray(forKey: "Topics") ?? Self.defaultTopics }
+        set { d.set(newValue, forKey: "Topics"); post(Self.topicsChanged) }
+    }
+
+    var filter: PhotoFilter {
+        get { PhotoFilter(rawValue: d.string(forKey: "Filter") ?? "") ?? .original }
+        set { d.set(newValue.rawValue, forKey: "Filter"); post(Self.filterChanged) }
+    }
+
+    private func post(_ name: Notification.Name) {
+        NotificationCenter.default.post(name: name, object: nil)
+    }
+}
+
+enum Filters {
+    private static let context = CIContext(options: [.cacheIntermediates: false])
+
+    /// Returns `image` with `filter` applied (the original when .original).
+    static func apply(_ filter: PhotoFilter, to image: CGImage) -> CGImage {
+        guard filter != .original else { return image }
+        let input = CIImage(cgImage: image)
+        let extent = input.extent
+        var out = input
+
+        switch filter {
+        case .original:
+            break
+        case .anselAdams:
+            // Black and white through a "red filter": deep skies, bright
+            // clouds and foliage, strong contrast, like a darkroom print.
+            out = out.applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 0.62, y: 0.33, z: 0.05, w: 0),
+                "inputGVector": CIVector(x: 0.62, y: 0.33, z: 0.05, w: 0),
+                "inputBVector": CIVector(x: 0.62, y: 0.33, z: 0.05, w: 0),
+            ])
+            out = out.applyingFilter("CIToneCurve", parameters: [
+                "inputPoint0": CIVector(x: 0, y: 0),
+                "inputPoint1": CIVector(x: 0.22, y: 0.12),
+                "inputPoint2": CIVector(x: 0.5, y: 0.5),
+                "inputPoint3": CIVector(x: 0.78, y: 0.88),
+                "inputPoint4": CIVector(x: 1, y: 1),
+            ])
+            out = out.applyingFilter("CIColorControls", parameters: [kCIInputContrastKey: 1.12])
+            out = vignette(out, extent, 0.45)
+        case .sepia:
+            out = out.applyingFilter("CISepiaTone", parameters: [kCIInputIntensityKey: 0.92])
+            out = out.applyingFilter("CIColorControls", parameters: [kCIInputContrastKey: 1.08,
+                                                                     kCIInputBrightnessKey: -0.02])
+            out = vignette(out, extent, 0.55)
+        case .moody:
+            out = out.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0.55,
+                                                                     kCIInputContrastKey: 1.18,
+                                                                     kCIInputBrightnessKey: -0.07])
+            out = out.applyingFilter("CITemperatureAndTint", parameters: [
+                "inputNeutral": CIVector(x: 6500, y: 0),
+                "inputTargetNeutral": CIVector(x: 7600, y: 0),  // cooler
+            ])
+            out = vignette(out, extent, 0.8)
+        case .fadedFilm:
+            out = out.applyingFilter("CIPhotoEffectFade")
+            out = out.applyingFilter("CITemperatureAndTint", parameters: [
+                "inputNeutral": CIVector(x: 6500, y: 0),
+                "inputTargetNeutral": CIVector(x: 5800, y: 0),  // a little warmer
+            ])
+        case .vintage:
+            out = out.applyingFilter("CIPhotoEffectTransfer")
+            out = vignette(out, extent, 0.6)
+        }
+
+        return context.createCGImage(out.cropped(to: extent), from: extent) ?? image
+    }
+
+    private static func vignette(_ img: CIImage, _ extent: CGRect, _ intensity: Double) -> CIImage {
+        img.applyingFilter("CIVignetteEffect", parameters: [
+            kCIInputCenterKey: CIVector(x: extent.midX, y: extent.midY),
+            kCIInputRadiusKey: max(extent.width, extent.height) * 0.62,
+            kCIInputIntensityKey: intensity,
+            "inputFalloff": 0.65,
+        ])
+    }
+}

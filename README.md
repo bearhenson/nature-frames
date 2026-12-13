@@ -1,0 +1,61 @@
+# Nature Frames 🏔️
+
+A full-screen photo slideshow for the Mac that streams beautiful photos from [Unsplash](https://unsplash.com/?utm_source=nature_frames&utm_medium=referral). It starts by itself when your Mac sits idle, keeps each photo front and center, and lets you jump to the photographer's work on Unsplash when something inspires you.
+
+Nothing is stored on your Mac. Every photo comes fresh from Unsplash.
+
+---
+
+## Features
+
+### The slideshow
+- **Full-screen photos on every display**, each screen showing a different photo.
+- **A slow drift and cross-fade** between photos.
+- **The photo comes first.** The title and photographer credit show for about 3 seconds, then fade away.
+- **Starts when the Mac is idle** (after 90 seconds by default). It stays out of the way when the screen is locked or asleep, when the Mac's own screen saver is running, or while a video is playing.
+- Keeps the display awake for 10 minutes, then lets the Mac's normal display sleep take over.
+
+### Keyboard and mouse
+- **← and →** go to the previous and next photo. The last 12 photos on each screen are kept for going back.
+- **Esc** is the only key that ends the slideshow. A hint in the top-right corner says so when the slideshow starts and whenever the controls are showing.
+- **Move the mouse** (or click, or press another key) to bring back the credit and the links:
+  - **More by the photographer** opens their Unsplash profile.
+  - **This photo & related images** opens the photo's Unsplash page.
+  - **More of this category** opens the Unsplash topic, such as Nature or Animals.
+  Clicking a link opens it in your default browser and closes the slideshow.
+
+### Settings (the ⚙︎ gear, top right)
+- **Time on each photo**: 5 seconds to 2 minutes. It applies right away.
+- **Categories**: any mix of Unsplash topics, such as Nature, Animals, Travel and Textures. With none checked, any photo can show.
+- **Filter**: Original, Ansel Adams (dramatic black and white), Sepia, Moody, Faded Film and Vintage. It applies right away.
+- Esc or Done closes Settings.
+
+---
+
+## Install it on your Mac
+
+You need macOS 14 or later and the Xcode Command Line Tools (`xcode-select --install`). Xcode itself isn't needed.
+
+1. **Get a free Unsplash access key.** Sign in at [unsplash.com/developers](https://unsplash.com/developers), create an app, and copy its **Access Key**.
+2. **Put it in a `.env` file** in this folder (copy `.env.example`):
+   ```
+   UNSPLASH_ACCESS_KEY=your-access-key
+   ```
+   `.env` is in `.gitignore`, so the key never goes to GitHub.
+3. **Build and install:**
+   ```
+   ./install.sh          # starts after 90 seconds idle
+   ./install.sh 300      # starts after 5 minutes idle
+   ./install.sh 0        # never starts by itself; open it from Applications
+   ```
+   This puts **Nature Frames** in `/Applications` and adds a small background helper that opens it when the Mac is idle.
+
+To remove everything: `./uninstall.sh`
+
+### About the Unsplash limit
+A new Unsplash app is in **demo mode**: 50 API requests an hour. Each request brings back up to 30 photos, so that's plenty for a slideshow. If the limit runs out, Nature Frames replays recent photos until the hour resets.
+
+---
+
+## Credits
+Photos are from [Unsplash](https://unsplash.com/?utm_source=nature_frames&utm_medium=referral) and their photographers. Nature Frames always shows who took each photo and links back to them, as the [Unsplash API guidelines](https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines) ask.
