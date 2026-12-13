@@ -285,6 +285,29 @@ final class Unsplash {
         }
     }
 
+    /// Clues for a location guess (see LocationGuesser): the photo in full
+    /// (with its tags and collections) and the photos Unsplash calls related.
+    /// Two requests, made only when the viewer asks for a guess, and skipped
+    /// when fewer than 10 requests are left this hour so the slideshow keeps
+    /// enough for its photos. Either part is nil/empty if it couldn't be had.
+    func locationClues(for id: String,
+                       done: @escaping (_ photo: [String: Any]?, _ related: [[String: Any]]) -> Void) {
+        if let remaining, remaining < 10 { return DispatchQueue.main.async { done(nil, []) } }
+        guard let safe = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(["-", "_"])) else {
+            return DispatchQueue.main.async { done(nil, []) }
+        }
+        get("/photos/\(safe)", []) { [weak self] r in
+            let photo = (try? r.get()) as? [String: Any]
+            guard let self else { return done(photo, []) }
+            self.get("/photos/\(safe)/related", []) { r in
+                let json = try? r.get()
+                let related = ((json as? [String: Any])?["results"] as? [[String: Any]])
+                    ?? (json as? [[String: Any]]) ?? []
+                done(photo, related)
+            }
+        }
+    }
+
     /// Tells Unsplash a photo was downloaded (saved), as the API guidelines
     /// require; this credits the photographer. One API request.
     func trackDownload(_ photo: UPhoto) {

@@ -24,6 +24,7 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] Save button: the full-size photo plus a Markdown note of credits and links, in Downloads › Nature Frames
 - [x] NASA category (NASA's own Unsplash account)
 - [x] Best-guess location (Claude Haiku) on request when a photo has none, clearly marked as a guess
+- [x] Smarter guesses: weigh the photographer's home, description, tags and related photos with the image, and show a confidence level
 
 ## 🎯 Milestone 1: Easier to share
 - [ ] Apply for Unsplash **production** access (higher rate limit) once the app is ready to share
