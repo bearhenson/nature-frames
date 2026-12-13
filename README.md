@@ -27,6 +27,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - **L** adds the photo on screen to Favorites, or removes it.
 - **← and →** go to the previous and next photo. The last 12 photos on each screen are kept for going back.
 - **Space** pauses the slideshow: the photo stays and holds still, and a **Paused** badge shows in the middle of the screen, then a small "Paused · Space to resume" pill stays in the top-left corner. Press Space again and a **Resuming** badge shows as the slideshow carries on. ← and → still browse while paused.
+- **The Pause button** (❚❚, below the ♥ button) does the same as Space, and turns into ▶ Play while paused.
 - **Double-click** the photo to add it to Favorites, with a big heart that pops up in the middle, as on Instagram.
 - **Esc** is the only key that ends the slideshow. A hint in the top-right corner says so when the slideshow starts and whenever the controls are showing.
 - **Move the mouse** (or click, or press another key) to bring back the credit and the links:
