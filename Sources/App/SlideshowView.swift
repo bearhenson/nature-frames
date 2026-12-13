@@ -33,15 +33,18 @@ enum Style {
     }
 }
 
-// MARK: - Pill button (links and the settings gear)
+// MARK: - Pill button (links, the settings gear and the save button)
 
 final class PillButton: NSView {
     var action: (() -> Void)?
     private var tracking: NSTrackingArea?
     private let round: Bool
+    private var icon: NSImageView?
+    private let size: CGFloat
 
     init(title: String? = nil, symbol: String? = nil, size: CGFloat, accessibility: String) {
         round = title == nil
+        self.size = size
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerCurve = .continuous
@@ -57,6 +60,7 @@ final class PillButton: NSView {
             iv.image = NSImage(systemSymbolName: symbol ?? "gearshape", accessibilityDescription: accessibility)?
                 .withSymbolConfiguration(cfg)
             iv.contentTintColor = .white
+            icon = iv
             content = iv
         }
         content.translatesAutoresizingMaskIntoConstraints = false
@@ -82,6 +86,14 @@ final class PillButton: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    /// Changes a round button's icon (the save button shows a check when done).
+    func setSymbol(_ name: String, accessibility: String) {
+        let cfg = NSImage.SymbolConfiguration(pointSize: size * 1.25, weight: .medium)
+        icon?.image = NSImage(systemSymbolName: name, accessibilityDescription: accessibility)?
+            .withSymbolConfiguration(cfg)
+        setAccessibilityLabel(accessibility)
+    }
 
     override func layout() {
         super.layout()
@@ -289,7 +301,7 @@ final class CreditView: NSView {
     }
 
     /// A few key words from the description, for a "More like this" search.
-    private static func searchSlug(_ title: String) -> String? {
+    static func searchSlug(_ title: String) -> String? {
         let stop: Set<String> = ["a", "an", "the", "of", "in", "on", "with", "and", "at", "during", "near",
                                  "by", "under", "over", "to", "from", "is", "are", "photo", "photography",
                                  "view", "daytime", "nighttime", "time", "untitled"]
@@ -318,6 +330,11 @@ final class SlideshowView: NSView {
     private let credit: CreditView
     private let chrome = NSStackView()
     private let gear: PillButton
+    private let saveButton: PillButton
+    private let saveNote = NSTextField(labelWithString: "")
+    private let saveNotePill = NSView()
+    private var saving = false
+    private var saveNoteWork: DispatchWorkItem?
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
     private var settingsPanel: SettingsPanel?
 
@@ -340,6 +357,8 @@ final class SlideshowView: NSView {
         s = max(0.35, min(frame.height / 1000, 2))
         credit = CreditView(frame: NSRect(origin: .zero, size: frame.size))
         gear = PillButton(symbol: "gearshape", size: 14 * s, accessibility: "Settings")
+        saveButton = PillButton(symbol: "arrow.down.to.line", size: 14 * s,
+                                accessibility: "Save this photo to Downloads")
         super.init(frame: frame)
 
         wantsLayer = true
@@ -369,28 +388,43 @@ final class SlideshowView: NSView {
         credit.alphaValue = 0
         addSubview(credit)
 
-        // Top-right: close hint and settings gear.
+        // Top-right: close hint and settings gear, with the save button below.
+        func pill(_ label: NSTextField, into p: NSView) {
+            p.wantsLayer = true
+            p.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.38).cgColor
+            p.layer?.cornerRadius = 13 * s
+            p.layer?.cornerCurve = .continuous
+            label.translatesAutoresizingMaskIntoConstraints = false
+            p.addSubview(label)
+            NSLayoutConstraint.activate([
+                label.leadingAnchor.constraint(equalTo: p.leadingAnchor, constant: 14 * s),
+                label.trailingAnchor.constraint(equalTo: p.trailingAnchor, constant: -14 * s),
+                label.topAnchor.constraint(equalTo: p.topAnchor, constant: 6 * s),
+                label.bottomAnchor.constraint(equalTo: p.bottomAnchor, constant: -6 * s),
+            ])
+        }
         let hint = Style.label(Style.text("Press Esc to exit   ·   ← → previous / next photo",
                                           font: .systemFont(ofSize: 12 * s, weight: .regular), alpha: 0.85))
         let hintPill = NSView()
-        hintPill.wantsLayer = true
-        hintPill.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.38).cgColor
-        hintPill.layer?.cornerRadius = 13 * s
-        hintPill.layer?.cornerCurve = .continuous
-        hint.translatesAutoresizingMaskIntoConstraints = false
-        hintPill.addSubview(hint)
-        NSLayoutConstraint.activate([
-            hint.leadingAnchor.constraint(equalTo: hintPill.leadingAnchor, constant: 14 * s),
-            hint.trailingAnchor.constraint(equalTo: hintPill.trailingAnchor, constant: -14 * s),
-            hint.topAnchor.constraint(equalTo: hintPill.topAnchor, constant: 6 * s),
-            hint.bottomAnchor.constraint(equalTo: hintPill.bottomAnchor, constant: -6 * s),
-        ])
+        pill(hint, into: hintPill)
+        pill(saveNote, into: saveNotePill)
+        saveNotePill.alphaValue = 0
         gear.action = { [weak self] in self?.toggleSettings() }
-        chrome.orientation = .horizontal
+        gear.toolTip = "Settings"
+        saveButton.action = { [weak self] in self?.saveCurrent() }
+        saveButton.toolTip = "Save this photo to Downloads"
+
+        let topRow = NSStackView(views: [hintPill, gear])
+        topRow.spacing = 12 * s
+        topRow.alignment = .centerY
+        let saveRow = NSStackView(views: [saveNotePill, saveButton])
+        saveRow.spacing = 12 * s
+        saveRow.alignment = .centerY
+        chrome.orientation = .vertical
+        chrome.alignment = .trailing
         chrome.spacing = 12 * s
-        chrome.alignment = .centerY
-        chrome.addArrangedSubview(hintPill)
-        chrome.addArrangedSubview(gear)
+        chrome.addArrangedSubview(topRow)
+        chrome.addArrangedSubview(saveRow)
         chrome.alphaValue = 0
         chrome.translatesAutoresizingMaskIntoConstraints = false
         addSubview(chrome)
@@ -451,6 +485,10 @@ final class SlideshowView: NSView {
         updateStatus()
         advance()
         flashHint()
+        // NF_TEST_SAVE=1 shows the controls and presses Save on the first photo (for testing).
+        if ProcessInfo.processInfo.environment["NF_TEST_SAVE"] != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.saveCurrent() }
+        }
         // NF_OPEN_SETTINGS=1 opens Settings at launch (for testing and screenshots).
         if ProcessInfo.processInfo.environment["NF_OPEN_SETTINGS"] != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
@@ -738,7 +776,7 @@ final class SlideshowView: NSView {
 
     private func deactivateControls() {
         // Stay up while Settings is open or the pointer rests on a control.
-        if settingsPanel != nil || pointerOverControls() {
+        if settingsPanel != nil || saving || pointerOverControls() {
             scheduleControlsHide(after: 1)
             return
         }
@@ -757,6 +795,72 @@ final class SlideshowView: NSView {
         let p = convert(window.mouseLocationOutsideOfEventStream, from: nil)
         let creditRect = credit.convert(credit.stack.frame, to: self).insetBy(dx: -20, dy: -20)
         return creditRect.contains(p) || chrome.frame.insetBy(dx: -20, dy: -20).contains(p)
+    }
+
+    // MARK: Saving
+
+    /// Saves the photo on screen (full size, plus a Markdown note with its
+    /// credits and links) to ~/Downloads/Nature Frames.
+    private func saveCurrent() {
+        guard let photo = current?.photo, !saving else { return }
+        saving = true
+        activateControls()
+        showSaveNote("Saving…", for: nil)
+        // The first save may make macOS ask for permission to use Downloads.
+        // That question would be hidden behind the slideshow, so if writing
+        // the files is still waiting a moment later, step the slideshow back
+        // to let it show.
+        var steppedBack = false
+        let reveal = DispatchWorkItem { [weak self] in
+            guard let self, self.saving else { return }
+            steppedBack = true
+            NSApp.windows.forEach { $0.level = .normal }
+            NSApp.presentationOptions = []
+            self.showSaveNote("Allow Nature Frames to use your Downloads folder to save", for: nil)
+        }
+        Saver.save(photo, writing: {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: reveal)
+        }) { [weak self] outcome in
+            reveal.cancel()
+            if steppedBack {
+                NSApp.windows.forEach { $0.level = .screenSaver; $0.orderFrontRegardless() }
+                NSApp.presentationOptions = [.hideDock, .hideMenuBar]
+                NSApp.activate(ignoringOtherApps: true)
+                self?.window?.makeKeyAndOrderFront(nil)
+            }
+            guard let self else { return }
+            self.saving = false
+            self.activateControls()
+            switch outcome {
+            case .saved:
+                self.saveButton.setSymbol("checkmark", accessibility: "Saved")
+                self.showSaveNote("Saved to Downloads › Nature Frames", for: 3)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+                    self?.saveButton.setSymbol("arrow.down.to.line", accessibility: "Save this photo to Downloads")
+                }
+            case .failed(let why):
+                self.showSaveNote(why, for: 6)
+            }
+        }
+    }
+
+    /// The small note beside the save button; `seconds` nil keeps it up.
+    private func showSaveNote(_ text: String, for seconds: TimeInterval?) {
+        saveNoteWork?.cancel()
+        saveNote.attributedStringValue = Style.text(text, font: .systemFont(ofSize: 12 * s, weight: .regular), alpha: 0.9)
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.25
+            saveNotePill.animator().alphaValue = 1
+        }
+        guard let seconds else { return }
+        let w = DispatchWorkItem { [weak self] in
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.6
+                self?.saveNotePill.animator().alphaValue = 0
+            }
+        }
+        saveNoteWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: w)
     }
 
     private func toggleSettings() {

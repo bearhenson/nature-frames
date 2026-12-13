@@ -23,6 +23,7 @@ The owner isn't a Swift developer. So:
 - `Sources/App/SettingsPanel.swift`: the Settings panel (duration, idle start, categories, filter). The access key field is hidden behind `SettingsPanel.showKeyField`
 - `Sources/App/Settings.swift`: saved settings (`UserDefaults`, domain `local.natureframes`), the transition styles and the photo filters (Core Image)
 - `Sources/App/Feed.swift`: the photo stream shared by all screens. One pool of photos per category, dealt in a shuffled turn so categories mix; each pool refills itself (30 photos, one request) when low. Preloads images and handles rate limits and offline
+- `Sources/App/Saver.swift`: the save button's work: downloads the full-size photo (`urls.full`), calls the photo's `download_location` (required by the Unsplash guidelines for downloads), and writes the image and a Markdown note to `~/Downloads/Nature Frames`
 - `Sources/App/PhotoCache.swift`: the cache on disk: recent photos (image and details) for replay, and the upcoming photos saved between launches
 - `Sources/App/Unsplash.swift`: Unsplash API client, access key loading, topic list and cache. Categories are fetched with `/photos/random?query=<category name>`, not `/topics/{slug}/photos`: topic photo lists don't include `location`, and the random endpoint ignores its `topics` filter
 - `Sources/Watcher/main.swift`: the idle helper (`natureframes-idle`), run by a LaunchAgent. It re-reads `IdleSeconds` from the app's preferences every 5 seconds, so the Settings choice applies without a restart (0 = never)
@@ -32,5 +33,5 @@ The owner isn't a Swift developer. So:
 ## Workflow
 1. Start from an up-to-date `main` and create a branch named for the change (e.g. `arrow-key-history`).
 2. Make the change, update `README.md` if a feature changed, then run `./build.sh` to check it compiles.
-3. Run `./install.sh` and open Nature Frames to try it. `NF_OPEN_SETTINGS=1 "/Applications/Nature Frames.app/Contents/MacOS/Nature Frames"` opens Settings at launch.
+3. Run `./install.sh` and open Nature Frames to try it. `NF_OPEN_SETTINGS=1 "/Applications/Nature Frames.app/Contents/MacOS/Nature Frames"` opens Settings at launch, and `NF_TEST_SAVE=1` presses Save on the first photo. Test runs take over the whole screen, so keep them short and don't start them while the owner is using the Mac without saying so first.
 4. Commit with a clear message and open a pull request.

@@ -260,6 +260,17 @@ final class Unsplash {
         }
     }
 
+    /// Tells Unsplash a photo was downloaded (saved), as the API guidelines
+    /// require; this credits the photographer. One API request.
+    func trackDownload(_ photo: UPhoto) {
+        guard let key, let links = photo.json["links"] as? [String: Any],
+              let loc = links["download_location"] as? String, let url = URL(string: loc) else { return }
+        var req = URLRequest(url: url)
+        req.setValue("Client-ID \(key)", forHTTPHeaderField: "Authorization")
+        req.setValue("v1", forHTTPHeaderField: "Accept-Version")
+        session.dataTask(with: req) { _, _, _ in }.resume()
+    }
+
     func downloadImage(_ url: URL, done: @escaping (Data?) -> Void) {
         session.dataTask(with: url) { data, resp, _ in
             let ok = (resp as? HTTPURLResponse)?.statusCode == 200

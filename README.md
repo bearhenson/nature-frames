@@ -32,6 +32,13 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
   - **More of this category** opens the Unsplash topic, such as Nature or Animals.
   Clicking a link opens it in your default browser and closes the slideshow.
 
+### Saving a photo
+- **The save button** (⤓, just below the ⚙︎ gear) appears with the other controls when the mouse moves. One click saves the photo on screen to **Downloads › Nature Frames**, and the slideshow keeps playing.
+- Each save is the **full-size image** plus a **Markdown note** with the same name. The note has the photo's title, the Unsplash credit ("Photo by … on Unsplash"), and links to the photo and related images, the photographer's work, more photos in the same category, and where it was taken (Google Maps). It also links the Unsplash License.
+- The photo is saved as Unsplash sent it, without the slideshow's filter.
+- Saving lets Unsplash know about the download, as their guidelines ask, which credits the photographer.
+- The first time, macOS may ask whether Nature Frames can use your Downloads folder. The slideshow steps aside so you can answer.
+
 ### Settings (the ⚙︎ gear, top right)
 - **Time on each photo**: 10, 15 or 20 seconds, then every 30 seconds up to 5 minutes, every minute up to 10 minutes, and every 5 minutes up to 30 minutes. The slider snaps to each step, and the change applies right away.
 - **Start automatically**: how long the Mac must be idle before the slideshow starts, from 1 minute to 1 hour, or **Never**. It applies right away, with no restart.
