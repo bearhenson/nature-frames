@@ -394,6 +394,24 @@ final class SlideshowView: NSView {
     private var driftLength: CFTimeInterval = 0
     private var settingsPanel: SettingsPanel?
 
+    // One photo across every display (Settings › Several displays). The
+    // leader, on the main display, picks the photos and shows the credit;
+    // the followers show the same photo. Each photo layer is the size of
+    // the whole panorama, placed so this display shows its own part.
+    /// This display's place within all the displays together (points, the
+    /// panorama's bottom-left at 0,0), when spanning.
+    var panorama: CGRect?
+    var panoramaSize: CGSize = .zero
+    private var followers: [SlideshowView] = []
+    private weak var leader: SlideshowView?
+    private var isFollower: Bool { leader != nil }
+
+    /// Makes this view the leader of a panorama shown on `others` too.
+    func lead(_ others: [SlideshowView]) {
+        followers = others
+        others.forEach { $0.leader = self }
+    }
+
     private var current: Feed.Item?
     /// Photos already shown on this screen, for the arrow keys.
     private var shown: [Feed.Item] = []
@@ -569,7 +587,7 @@ final class SlideshowView: NSView {
         photoLayer.frame = bounds
         // Set bounds/position, not frame: the photos carry a zoom transform,
         // and setting frame on a transformed layer would shrink it.
-        for l in [front, back] {
+        for l in [front, back] where panorama == nil {
             l.bounds = CGRect(origin: .zero, size: bounds.size)
             l.position = CGPoint(x: bounds.midX, y: bounds.midY)
         }
@@ -590,8 +608,10 @@ final class SlideshowView: NSView {
     func start() {
         guard !running else { return }
         running = true
+        if isFollower { return }  // the leader brings the photos
         let scale = window?.backingScaleFactor ?? 2
-        feed.target = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+        let size = panorama != nil ? panoramaSize : bounds.size
+        feed.target = CGSize(width: size.width * scale, height: size.height * scale)
         updateStatus()
         advance()
         flashHint()
@@ -617,6 +637,7 @@ final class SlideshowView: NSView {
     /// Next photo: forward through photos already shown (after going back
     /// with ←), otherwise a new one from the feed.
     private func advance() {
+        if let leader { return leader.advance() }
         guard running else { return }
         if shownIndex < shown.count - 1 {
             shownIndex += 1
@@ -646,6 +667,7 @@ final class SlideshowView: NSView {
 
     /// Previous photo, from the last few shown on this screen.
     private func goBack() {
+        if let leader { return leader.goBack() }
         guard running, shownIndex > 0 else { return }
         shownIndex -= 1
         show(shown[shownIndex], backward: true)
@@ -664,7 +686,7 @@ final class SlideshowView: NSView {
     }
 
     private func scheduleAdvance() {
-        guard running, current != nil, !paused else { return }
+        guard running, current != nil, !paused, !isFollower else { return }
         advanceTimer?.invalidate()
         let t = Timer(timeInterval: Settings.shared.duration, repeats: false) { [weak self] _ in self?.advance() }
         RunLoop.main.add(t, forMode: .common)
@@ -698,8 +720,15 @@ final class SlideshowView: NSView {
         incoming.removeAllAnimations()
         incoming.contents = image
         incoming.transform = CATransform3DIdentity
-        incoming.bounds = CGRect(origin: .zero, size: bounds.size)
-        incoming.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        if let panorama {
+            // The whole panorama, placed so this display shows its own part.
+            incoming.bounds = CGRect(origin: .zero, size: panoramaSize)
+            incoming.position = CGPoint(x: panoramaSize.width / 2 - panorama.minX,
+                                        y: panoramaSize.height / 2 - panorama.minY)
+        } else {
+            incoming.bounds = CGRect(origin: .zero, size: bounds.size)
+            incoming.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        }
         incoming.zPosition = 1
         front.zPosition = 0
         CATransaction.commit()
@@ -709,6 +738,9 @@ final class SlideshowView: NSView {
         let dx = CGFloat.random(in: -0.022...0.022) * bounds.width
         let dy = CGFloat.random(in: -0.022...0.022) * bounds.height
         driftEnd = CATransform3DTranslate(CATransform3DMakeScale(zoom, zoom, 1), dx, dy, 0)
+        // Across displays: one gentle zoom about the panorama's centre, the
+        // same on every screen, so the photo lines up at the seams.
+        if panorama != nil { driftEnd = CATransform3DMakeScale(1.05, 1.05, 1) }
         let length = Settings.shared.duration + fade + 1
         if paused {
             // Paused (browsing with the arrow keys): the photo holds still
@@ -728,12 +760,15 @@ final class SlideshowView: NSView {
             if outgoing !== self.front {
                 outgoing.opacity = 0
                 outgoing.removeAnimation(forKey: "move")
-                outgoing.position = CGPoint(x: self.bounds.midX, y: self.bounds.midY)
+                if self.panorama == nil { outgoing.position = CGPoint(x: self.bounds.midX, y: self.bounds.midY) }
             }
             CATransaction.commit()
         }
         front = incoming
         back = outgoing
+        // The other displays show the same photo; only this one has the credit.
+        for f in followers { f.present(item, image, backward: backward) }
+        if isFollower { return }
 
         // The credit for the new photo shows briefly, then fades away.
         NSAnimationContext.runAnimationGroup({ ctx in
@@ -770,7 +805,10 @@ final class SlideshowView: NSView {
         defer { CATransaction.commit() }
         incoming.opacity = 1
 
-        switch Settings.shared.transition {
+        var style = Settings.shared.transition
+        // Slide and Push move each screen on its own; across displays, fade.
+        if panorama != nil && (style == .slide || style == .push) { style = .crossFade }
+        switch style {
         case .crossFade:
             animate(incoming, "opacity", from: 0, to: 1, duration: fade, name: "fade")
             return fade
@@ -929,6 +967,7 @@ final class SlideshowView: NSView {
     }
 
     private func togglePause() {
+        if let leader { return leader.togglePause() }
         paused ? resume() : pause()
     }
 
@@ -944,6 +983,7 @@ final class SlideshowView: NSView {
         front.removeAnimation(forKey: "drift")
         CATransaction.commit()
         driftLength = max(0, driftLength - (CACurrentMediaTime() - driftStarted))
+        followers.forEach { $0.pause() }
         showBadge(symbol: "pause.fill", text: "Paused")
         setPausedPill(visible: true)
     }
@@ -953,6 +993,7 @@ final class SlideshowView: NSView {
         guard paused else { return }
         paused = false
         startDrift(on: front, from: front.transform, duration: max(driftLength, 1))
+        followers.forEach { $0.resume() }
         showBadge(symbol: "play.fill", text: "Resuming")
         setPausedPill(visible: false)
         scheduleAdvance()

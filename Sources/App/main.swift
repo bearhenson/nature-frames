@@ -42,9 +42,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             windows.append(w)
             views.append(v)
         }
-        // Stagger screens so they don't change photos in lockstep.
-        for (i, v) in views.enumerated() {
-            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 1.5) { v.start() }
+        if Settings.shared.spanDisplays && views.count > 1 {
+            // One photo across every display: the main display leads.
+            let union = NSScreen.screens.map(\.frame).reduce(NSRect.null) { $0.union($1) }
+            for (screen, v) in zip(NSScreen.screens, views) {
+                v.panoramaSize = union.size
+                v.panorama = screen.frame.offsetBy(dx: -union.minX, dy: -union.minY)
+            }
+            views[0].lead(Array(views.dropFirst()))
+            views.forEach { $0.start() }
+        } else {
+            // Stagger screens so they don't change photos in lockstep.
+            for (i, v) in views.enumerated() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 1.5) { v.start() }
+            }
         }
 
         NSApp.activate(ignoringOtherApps: true)

@@ -9,7 +9,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 ## Features
 
 ### The slideshow
-- **Full-screen photos on every display**, each screen showing a different photo.
+- **Full-screen photos on every display**, each screen showing a different photo, or **one photo spread across all of them** as a panorama (Settings › Several displays). In panorama mode the main display picks the photos and shows the credit, ← → and Space work from any screen, and Slide and Push become a cross-fade so the photo stays lined up at the seams.
 - **A slow drift** on each photo, and a **transition** of your choice between them.
 - **The photo comes first.** The title and photographer credit show for about 3 seconds, then fade away.
 - **Where it was taken.** When the photographer added a location (about two photos in three), it shows under the credit with a 📍 pin. Click it to open the spot in **Google Maps**.

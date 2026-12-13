@@ -187,7 +187,20 @@ final class SettingsPanel: NSVisualEffectView {
         filterControl.segmentDistribution = .fillEqually
         filterControl.widthAnchor.constraint(equalToConstant: 600 * s).isActive = true
         stack.addArrangedSubview(filterControl)
-        stack.setCustomSpacing(22 * s, after: filterControl)
+        stack.setCustomSpacing(20 * s, after: filterControl)
+
+        // Several displays
+        if NSScreen.screens.count > 1 {
+            stack.addArrangedSubview(header("Several displays", "from the next time the slideshow starts"))
+            let span = NSButton(checkboxWithTitle: "One photo spread across all the displays, as a panorama",
+                                target: self, action: #selector(spanChanged(_:)))
+            span.state = Settings.shared.spanDisplays ? .on : .off
+            span.font = .systemFont(ofSize: 12.5 * s)
+            stack.addArrangedSubview(span)
+            stack.setCustomSpacing(22 * s, after: span)
+        } else {
+            stack.setCustomSpacing(22 * s, after: filterControl)
+        }
 
         // Access key (hidden for now)
         if Self.showKeyField {
@@ -299,6 +312,10 @@ final class SettingsPanel: NSVisualEffectView {
     @objc private func filterChanged() {
         let i = filterControl.selectedSegment
         if PhotoFilter.allCases.indices.contains(i) { Settings.shared.filter = PhotoFilter.allCases[i] }
+    }
+
+    @objc private func spanChanged(_ sender: NSButton) {
+        Settings.shared.spanDisplays = sender.state == .on
     }
 
     @objc private func done() { onClose?() }

@@ -111,6 +111,13 @@ final class Settings {
         (240, "4 hours"), (0, "Until I press Esc"),
     ]
 
+    /// With two or more displays: one photo spread across all of them,
+    /// instead of a different photo on each. Applies from the next start.
+    var spanDisplays: Bool {
+        get { d.bool(forKey: "SpanDisplays") }
+        set { d.set(newValue, forKey: "SpanDisplays") }
+    }
+
     var filter: PhotoFilter {
         get { PhotoFilter(rawValue: d.string(forKey: "Filter") ?? "") ?? .original }
         set { d.set(newValue.rawValue, forKey: "Filter"); post(Self.filterChanged) }
