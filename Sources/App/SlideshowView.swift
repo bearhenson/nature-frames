@@ -87,11 +87,13 @@ final class PillButton: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    /// Changes a round button's icon (the save button shows a check when done).
-    func setSymbol(_ name: String, accessibility: String) {
+    /// Changes a round button's icon (the save button shows a check when
+    /// done; the heart fills in red for a favorite).
+    func setSymbol(_ name: String, accessibility: String, tint: NSColor = .white) {
         let cfg = NSImage.SymbolConfiguration(pointSize: size * 1.25, weight: .medium)
         icon?.image = NSImage(systemSymbolName: name, accessibilityDescription: accessibility)?
             .withSymbolConfiguration(cfg)
+        icon?.contentTintColor = tint
         setAccessibilityLabel(accessibility)
     }
 
@@ -249,7 +251,9 @@ final class CreditView: NSView {
         let topicSlug = photo.sourceTopic ?? photo.topicSlugs.first { selected.contains($0) } ?? photo.topicSlugs.first
         let topicTitle = topicSlug.flatMap { TopicStore.shared.title(for: $0) }
 
-        let kicker = Style.label(Style.text((topicTitle ?? "Unsplash").uppercased(),
+        var kickerText = topicTitle ?? "Unsplash"
+        if photo.fromFavorites { kickerText = topicTitle.map { "♥ Favorites · \($0)" } ?? "♥ Favorites" }
+        let kicker = Style.label(Style.text(kickerText.uppercased(),
                                             font: .systemFont(ofSize: 12 * s, weight: .semibold),
                                             alpha: 0.75, kern: 2.4 * s))
         let title = Style.label(Style.text(photo.title, font: Style.serif(34 * s, .regular)))
@@ -369,11 +373,25 @@ final class SlideshowView: NSView {
     private let chrome = NSStackView()
     private let gear: PillButton
     private let saveButton: PillButton
+    private let heartButton: PillButton
     private let saveNote = NSTextField(labelWithString: "")
     private let saveNotePill = NSView()
     private var saving = false
     private var saveNoteWork: DispatchWorkItem?
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
+    /// The big heart that pops up on a double-click (as on Instagram).
+    private let heartLayer = CALayer()
+    /// The "Paused" / "Resuming" badge in the middle of the screen.
+    private let badgeLayer = CALayer()
+    private let badgeIcon = CALayer()
+    private let badgeText = CATextLayer()
+    /// The small "Paused" pill that stays in the top-left corner while paused.
+    private let pausedPill = NSView()
+    /// Space pauses the slideshow: no new photos, and the drift stops.
+    private var paused = false
+    private var driftEnd = CATransform3DIdentity
+    private var driftStarted: CFTimeInterval = 0
+    private var driftLength: CFTimeInterval = 0
     private var settingsPanel: SettingsPanel?
 
     private var current: Feed.Item?
@@ -397,6 +415,7 @@ final class SlideshowView: NSView {
         gear = PillButton(symbol: "gearshape", size: 14 * s, accessibility: "Settings")
         saveButton = PillButton(symbol: "arrow.down.to.line", size: 14 * s,
                                 accessibility: "Save this photo to Downloads")
+        heartButton = PillButton(symbol: "heart", size: 14 * s, accessibility: "Add to Favorites")
         super.init(frame: frame)
 
         wantsLayer = true
@@ -443,7 +462,7 @@ final class SlideshowView: NSView {
                 label.bottomAnchor.constraint(equalTo: p.bottomAnchor, constant: -6 * s),
             ])
         }
-        let hint = Style.label(Style.text("Press Esc to exit   ·   ← → previous / next photo",
+        let hint = Style.label(Style.text("Press Esc to exit   ·   ← → previous / next   ·   Space pause   ·   double-click ♥ favorite",
                                           font: .systemFont(ofSize: 12 * s, weight: .regular), alpha: 0.85))
         let hintPill = NSView()
         pill(hint, into: hintPill)
@@ -453,6 +472,8 @@ final class SlideshowView: NSView {
         gear.toolTip = "Settings"
         saveButton.action = { [weak self] in self?.saveCurrent() }
         saveButton.toolTip = "Save this photo to Downloads"
+        heartButton.action = { [weak self] in self?.toggleFavorite() }
+        heartButton.toolTip = "Add to Favorites (L)"
 
         let topRow = NSStackView(views: [hintPill, gear])
         topRow.spacing = 12 * s
@@ -465,6 +486,7 @@ final class SlideshowView: NSView {
         chrome.spacing = 12 * s
         chrome.addArrangedSubview(topRow)
         chrome.addArrangedSubview(saveRow)
+        chrome.addArrangedSubview(heartButton)
         chrome.alphaValue = 0
         chrome.translatesAutoresizingMaskIntoConstraints = false
         addSubview(chrome)
@@ -475,8 +497,39 @@ final class SlideshowView: NSView {
         statusLabel.isHidden = true
         addSubview(statusLabel)
 
+        // The double-click heart and the pause badge sit above the photo.
+        for l in [heartLayer, badgeLayer] {
+            l.opacity = 0
+            l.zPosition = 10
+            stage.layer?.addSublayer(l)
+        }
+        heartLayer.contentsGravity = .resizeAspect
+        heartLayer.shadowColor = NSColor.black.cgColor
+        heartLayer.shadowOpacity = 0.35
+        heartLayer.shadowRadius = 14 * s
+        heartLayer.shadowOffset = .zero
+        badgeLayer.backgroundColor = NSColor.black.withAlphaComponent(0.45).cgColor
+        badgeLayer.cornerRadius = 26 * s
+        badgeLayer.cornerCurve = .continuous
+        badgeIcon.contentsGravity = .resizeAspect
+        badgeLayer.addSublayer(badgeIcon)
+        badgeText.alignmentMode = .center
+        badgeText.foregroundColor = NSColor.white.cgColor
+        badgeText.font = NSFont.systemFont(ofSize: 17 * s, weight: .semibold)
+        badgeText.fontSize = 17 * s
+        badgeLayer.addSublayer(badgeText)
+
+        let pausedLabel = Style.label(Style.text("❚❚   Paused   ·   Space to resume",
+                                                 font: .systemFont(ofSize: 12 * s, weight: .medium), alpha: 0.9))
+        pill(pausedLabel, into: pausedPill)
+        pausedPill.alphaValue = 0
+        pausedPill.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(pausedPill)
+
         NSLayoutConstraint.activate([
             chrome.topAnchor.constraint(equalTo: topAnchor, constant: 28 * s),
+            pausedPill.topAnchor.constraint(equalTo: topAnchor, constant: 28 * s),
+            pausedPill.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32 * s),
             chrome.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -32 * s),
             statusLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
             statusLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
@@ -502,6 +555,9 @@ final class SlideshowView: NSView {
         nc.addObserver(forName: Feed.statusChanged, object: feed, queue: .main) { [weak self] _ in
             self?.updateStatus()
         }
+        nc.addObserver(forName: Favorites.changed, object: nil, queue: .main) { [weak self] _ in
+            self?.updateHeart()
+        }
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -518,6 +574,14 @@ final class SlideshowView: NSView {
             l.position = CGPoint(x: bounds.midX, y: bounds.midY)
         }
         shade.frame = bounds
+        let mid = CGPoint(x: bounds.midX, y: bounds.midY)
+        heartLayer.bounds = CGRect(x: 0, y: 0, width: 150 * s, height: 150 * s)
+        heartLayer.position = mid
+        badgeLayer.bounds = CGRect(x: 0, y: 0, width: 150 * s, height: 150 * s)
+        badgeLayer.position = mid
+        badgeIcon.frame = CGRect(x: 45 * s, y: 58 * s, width: 60 * s, height: 60 * s)
+        badgeText.frame = CGRect(x: 0, y: 20 * s, width: 150 * s, height: 26 * s)
+        badgeText.contentsScale = window?.backingScaleFactor ?? 2
         CATransaction.commit()
     }
 
@@ -600,7 +664,7 @@ final class SlideshowView: NSView {
     }
 
     private func scheduleAdvance() {
-        guard running, current != nil else { return }
+        guard running, current != nil, !paused else { return }
         advanceTimer?.invalidate()
         let t = Timer(timeInterval: Settings.shared.duration, repeats: false) { [weak self] _ in self?.advance() }
         RunLoop.main.add(t, forMode: .common)
@@ -627,6 +691,7 @@ final class SlideshowView: NSView {
     private func present(_ item: Feed.Item, _ image: CGImage, backward: Bool = false) {
         current = item
         updateStatus()
+        updateHeart()
         let incoming = back
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -643,17 +708,20 @@ final class SlideshowView: NSView {
         let zoom: CGFloat = 1.08
         let dx = CGFloat.random(in: -0.022...0.022) * bounds.width
         let dy = CGFloat.random(in: -0.022...0.022) * bounds.height
-        let end = CATransform3DTranslate(CATransform3DMakeScale(zoom, zoom, 1), dx, dy, 0)
-        let drift = CABasicAnimation(keyPath: "transform")
-        drift.fromValue = CATransform3DIdentity
-        drift.toValue = end
-        drift.duration = Settings.shared.duration + fade + 1
-        incoming.transform = end
-        incoming.add(drift, forKey: "drift")
+        driftEnd = CATransform3DTranslate(CATransform3DMakeScale(zoom, zoom, 1), dx, dy, 0)
+        let length = Settings.shared.duration + fade + 1
+        if paused {
+            // Paused (browsing with the arrow keys): the photo holds still
+            // until the slideshow resumes.
+            driftStarted = CACurrentMediaTime()
+            driftLength = length
+        } else {
+            startDrift(on: incoming, from: CATransform3DIdentity, duration: length)
+        }
 
         let outgoing = front
-        let length = transition(from: outgoing, to: incoming, backward: backward)
-        DispatchQueue.main.asyncAfter(deadline: .now() + length) { [weak self] in
+        let changeLength = transition(from: outgoing, to: incoming, backward: backward)
+        DispatchQueue.main.asyncAfter(deadline: .now() + changeLength) { [weak self] in
             guard let self else { return }
             CATransaction.begin()
             CATransaction.setDisableActions(true)
@@ -843,6 +911,134 @@ final class SlideshowView: NSView {
         return creditRect.contains(p) || chrome.frame.insetBy(dx: -20, dy: -20).contains(p)
     }
 
+    // MARK: Drift, pause and resume
+
+    /// The slow zoom on the photo on screen, toward `driftEnd`.
+    private func startDrift(on layer: CALayer, from: CATransform3D, duration: CFTimeInterval) {
+        let a = CABasicAnimation(keyPath: "transform")
+        a.fromValue = from
+        a.toValue = driftEnd
+        a.duration = max(duration, 0.5)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.transform = driftEnd
+        layer.add(a, forKey: "drift")
+        CATransaction.commit()
+        driftStarted = CACurrentMediaTime()
+        driftLength = a.duration
+    }
+
+    private func togglePause() {
+        paused ? resume() : pause()
+    }
+
+    /// Space: stop changing photos and hold the photo still.
+    private func pause() {
+        guard running, current != nil, !paused else { return }
+        paused = true
+        advanceTimer?.invalidate()
+        advanceTimer = nil
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if let p = front.presentation() { front.transform = p.transform }
+        front.removeAnimation(forKey: "drift")
+        CATransaction.commit()
+        driftLength = max(0, driftLength - (CACurrentMediaTime() - driftStarted))
+        showBadge(symbol: "pause.fill", text: "Paused")
+        setPausedPill(visible: true)
+    }
+
+    /// Space again: carry on from where the photo stopped.
+    private func resume() {
+        guard paused else { return }
+        paused = false
+        startDrift(on: front, from: front.transform, duration: max(driftLength, 1))
+        showBadge(symbol: "play.fill", text: "Resuming")
+        setPausedPill(visible: false)
+        scheduleAdvance()
+    }
+
+    /// The badge in the middle of the screen: pops in, then fades away.
+    private func showBadge(symbol: String, text: String) {
+        let scale = window?.backingScaleFactor ?? 2
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        badgeIcon.contents = Self.symbolImage(symbol, pointSize: 48 * s, scale: scale)
+        badgeIcon.contentsScale = scale
+        badgeText.string = text
+        badgeLayer.removeAllAnimations()
+        badgeLayer.opacity = 0
+        CATransaction.commit()
+
+        let fadeAnim = CAKeyframeAnimation(keyPath: "opacity")
+        fadeAnim.values = [0, 1, 1, 0]
+        fadeAnim.keyTimes = [0, 0.12, 0.7, 1]
+        let pop = CAKeyframeAnimation(keyPath: "transform.scale")
+        pop.values = [0.8, 1.06, 1.0, 1.0, 0.96]
+        pop.keyTimes = [0, 0.12, 0.2, 0.7, 1]
+        let group = CAAnimationGroup()
+        group.animations = [fadeAnim, pop]
+        group.duration = 1.4
+        badgeLayer.add(group, forKey: "badge")
+    }
+
+    private func setPausedPill(visible: Bool) {
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = visible ? 0.4 : 0.3
+            pausedPill.animator().alphaValue = visible ? 1 : 0
+        }
+    }
+
+    // MARK: Double-click to favorite
+
+    /// Double-click: a big heart pops up and the photo joins Favorites
+    /// (a double-click never removes one; the ♥ button or L does that).
+    private func favoriteByDoubleClick() {
+        guard let photo = current?.photo else { return }
+        showHeartBurst()
+        if !Favorites.shared.contains(photo.id) {
+            Favorites.shared.toggle(photo)
+            let n = Favorites.shared.count
+            showSaveNote("Added to Favorites · \(n) \(n == 1 ? "photo" : "photos")", for: 3)
+        }
+    }
+
+    /// The Instagram-style heart: springs up in the middle, then shrinks away.
+    private func showHeartBurst() {
+        let scale = window?.backingScaleFactor ?? 2
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        heartLayer.contents = Self.symbolImage("heart.fill", pointSize: 120 * s, scale: scale)
+        heartLayer.contentsScale = scale
+        heartLayer.removeAllAnimations()
+        heartLayer.opacity = 0
+        CATransaction.commit()
+
+        let grow = CAKeyframeAnimation(keyPath: "transform.scale")
+        grow.values = [0.2, 1.2, 0.92, 1.0, 1.0, 0.0]
+        grow.keyTimes = [0, 0.14, 0.24, 0.32, 0.72, 1]
+        grow.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut),
+                                CAMediaTimingFunction(name: .easeInEaseOut), CAMediaTimingFunction(name: .linear),
+                                CAMediaTimingFunction(name: .easeIn)]
+        let show = CAKeyframeAnimation(keyPath: "opacity")
+        show.values = [0, 1, 1, 0]
+        show.keyTimes = [0, 0.1, 0.8, 1]
+        let group = CAAnimationGroup()
+        group.animations = [grow, show]
+        group.duration = 1.1
+        heartLayer.add(group, forKey: "heart")
+    }
+
+    /// An SF Symbol drawn in white, at the screen's pixel density.
+    private static func symbolImage(_ name: String, pointSize: CGFloat, scale: CGFloat) -> CGImage? {
+        let cfg = NSImage.SymbolConfiguration(pointSize: pointSize * scale, weight: .regular)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
+        guard let img = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(cfg) else { return nil }
+        var rect = NSRect(origin: .zero, size: img.size)
+        return img.cgImage(forProposedRect: &rect, context: nil, hints: nil)
+    }
+
     // MARK: Saving
 
     /// Saves the photo on screen (full size, plus a Markdown note with its
@@ -888,6 +1084,26 @@ final class SlideshowView: NSView {
                 self.showSaveNote(why, for: 6)
             }
         }
+    }
+
+    // MARK: Favorites
+
+    /// Adds the photo on screen to Favorites, or removes it (♥ button or L).
+    private func toggleFavorite() {
+        guard let photo = current?.photo else { return }
+        activateControls()
+        let on = Favorites.shared.toggle(photo)
+        let n = Favorites.shared.count
+        showSaveNote(on ? "Added to Favorites · \(n) \(n == 1 ? "photo" : "photos")" : "Removed from Favorites", for: 3)
+    }
+
+    /// The heart is filled in when the photo on screen is a favorite.
+    private func updateHeart() {
+        let on = current.map { Favorites.shared.contains($0.photo.id) } ?? false
+        heartButton.setSymbol(on ? "heart.fill" : "heart",
+                              accessibility: on ? "Remove from Favorites" : "Add to Favorites",
+                              tint: on ? NSColor(srgbRed: 1, green: 0.35, blue: 0.43, alpha: 1) : .white)
+        heartButton.toolTip = on ? "Remove from Favorites (L)" : "Add to Favorites (L)"
     }
 
     /// The small note beside the save button; `seconds` nil keeps it up.
@@ -953,10 +1169,11 @@ final class SlideshowView: NSView {
     // Only Esc ends the slideshow. Clicks and other keys just show the controls.
     override func mouseDown(with event: NSEvent) {
         if settingsPanel != nil { toggleSettings(); return }
+        if event.clickCount == 2 { favoriteByDoubleClick(); return }
         activateControls()
     }
 
-    private enum Key { static let esc: UInt16 = 53, left: UInt16 = 123, right: UInt16 = 124 }
+    private enum Key { static let esc: UInt16 = 53, left: UInt16 = 123, right: UInt16 = 124, space: UInt16 = 49 }
 
     override func keyDown(with event: NSEvent) {
         if settingsPanel != nil {
@@ -967,7 +1184,9 @@ final class SlideshowView: NSView {
         case Key.esc: onDismiss?()
         case Key.left: goBack()
         case Key.right: advance()
-        default: activateControls()
+        case Key.space: togglePause()
+        default:
+            if event.charactersIgnoringModifiers?.lowercased() == "l" { toggleFavorite() } else { activateControls() }
         }
     }
 

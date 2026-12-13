@@ -57,6 +57,10 @@ final class Feed {
         NotificationCenter.default.addObserver(forName: Settings.topicsChanged, object: nil, queue: .main) {
             [weak self] _ in self?.reset()
         }
+        // A photo added to or removed from Favorites: deal from the new list.
+        NotificationCenter.default.addObserver(forName: Favorites.changed, object: nil, queue: .main) {
+            [weak self] _ in self?.pools[Favorites.slug] = nil
+        }
     }
 
     /// Start over with the current topics (keeps the photo on screen).
@@ -92,8 +96,10 @@ final class Feed {
     }
 
     /// The chosen categories, or "" for any photo when none is chosen.
+    /// Favorites counts only once it has photos.
     private var categories: [String] {
-        let slugs = Settings.shared.topicSlugs
+        var slugs = Settings.shared.topicSlugs
+        if Favorites.shared.isEmpty { slugs.removeAll { $0 == Favorites.slug } }
         return slugs.isEmpty ? [""] : slugs
     }
 
@@ -124,6 +130,10 @@ final class Feed {
                 deck = d
             }
             let c = deck.removeFirst()
+            if c == Favorites.slug {
+                if let photo = nextFavorite() { lastCategory = c; return photo }
+                continue
+            }
             if var pool = pools[c], !pool.isEmpty {
                 lastCategory = c
                 let photo = pool.removeFirst()
@@ -145,12 +155,33 @@ final class Feed {
 
     private var lastCategory: String?
 
+    /// The next photo from Favorites, dealt from a shuffled copy of the list
+    /// (no API request). While Unsplash can't be reached, only favorites with
+    /// a copy in the cache on disk.
+    private func nextFavorite() -> UPhoto? {
+        if pools[Favorites.slug]?.isEmpty ?? true {
+            let all = Favorites.shared.photos().shuffled()
+            let recent = Set(seen.suffix(20))
+            let fresh = all.filter { !recent.contains($0.id) }
+            pools[Favorites.slug] = fresh.isEmpty ? all : fresh
+        }
+        guard var pool = pools[Favorites.slug] else { return nil }
+        let offline = Date() < apiPausedUntil
+        guard let i = offline ? pool.firstIndex(where: { PhotoCache.shared.has($0.id) }) : pool.indices.first
+        else { return nil }
+        let photo = pool.remove(at: i)
+        pools[Favorites.slug] = pool
+        return photo
+    }
+    private var failedFavorites = 0
+
     /// Asks Unsplash for 30 more photos for every category running low.
     /// Right after a change that's each chosen category at once (one request
     /// each), so they all mix in from the start.
     private func fetchMore() {
         guard Date() >= apiPausedUntil else { return }
-        for cat in categories where (pools[cat]?.count ?? 0) < refillBelow && !fetching.contains(cat) {
+        for cat in categories where cat != Favorites.slug
+            && (pools[cat]?.count ?? 0) < refillBelow && !fetching.contains(cat) {
             fetch(cat)
         }
     }
@@ -196,7 +227,7 @@ final class Feed {
         saveWork?.cancel()
         let w = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            PhotoCache.shared.saveUpcoming(self.pools)
+            PhotoCache.shared.saveUpcoming(self.pools.filter { $0.key != Favorites.slug })
         }
         saveWork = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: w)
@@ -221,9 +252,19 @@ final class Feed {
                 guard let self, gen == self.generation else { return }
                 self.loading -= 1
                 if let image, let data {
+                    if photo.fromFavorites { self.failedFavorites = 0 }
                     if !cached { PhotoCache.shared.store(photo, imageData: data) }
                     self.remember(photo)
                     self.deliver(Item(photo: photo, image: image))
+                } else if photo.fromFavorites && !cached {
+                    // Favorites don't need the API, so a run of failed images
+                    // means no connection: pause and use cached copies.
+                    self.failedFavorites += 1
+                    if self.failedFavorites >= 3 {
+                        self.failedFavorites = 0
+                        self.status = .offline
+                        self.pauseAPI(for: 60)
+                    }
                 } else if !cached && PhotoCache.shared.count == 0 && self.pools.values.allSatisfy({ $0.isEmpty }) {
                     self.status = .offline
                     self.pauseAPI(for: 30)

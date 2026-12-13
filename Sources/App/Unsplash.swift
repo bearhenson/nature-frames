@@ -20,6 +20,8 @@ struct UPhoto {
     let topicSlugs: [String]
     /// The category this photo was fetched from, when known.
     var sourceTopic: String?
+    /// True when the slideshow picked this photo from Favorites.
+    var fromFavorites = false
     /// Where the photo was taken, when the photographer added it.
     let location: Location?
     /// The photo as Unsplash sent it, kept for the offline cache.
