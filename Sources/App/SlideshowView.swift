@@ -168,9 +168,15 @@ final class TextLink: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    /// A line of information styled like the links, that isn't clickable
+    /// (the local time).
+    var isPassive = false {
+        didSet { setAccessibilityRole(isPassive ? .staticText : .link) }
+    }
+
     // The whole line is one target, so clicks on the icon or text both count.
     override func hitTest(_ point: NSPoint) -> NSView? {
-        frame.contains(point) ? self : nil
+        !isPassive && frame.contains(point) ? self : nil
     }
 
     private func setHover(_ on: Bool) {
@@ -199,6 +205,19 @@ final class TextLink: NSView {
         if bounds.contains(convert(event.locationInWindow, from: nil)) { action?() }
     }
     override func accessibilityPerformPress() -> Bool { action?(); return true }
+}
+
+/// A click anywhere on a view (the little map).
+final class ClickRecognizer: NSClickGestureRecognizer {
+    private let handler: () -> Void
+    init(_ handler: @escaping () -> Void) {
+        self.handler = handler
+        super.init(target: nil, action: nil)
+        target = self
+        action = #selector(fire)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    @objc private func fire() { handler() }
 }
 
 // MARK: - Credit
@@ -237,12 +256,17 @@ final class CreditView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard alphaValue > 0.05 else { return nil }
         let hit = super.hitTest(point)
-        if hit === self || hit === stack { return nil }
+        if hit === self || hit is NSStackView { return nil }
         if let hit, linkRow.alphaValue < 0.05, hit.isDescendant(of: linkRow) { return nil }
         return hit
     }
 
+    /// The photo the credit is for, so a map that arrives late isn't shown
+    /// on the next photo's credit.
+    private var shownID: String?
+
     func show(_ photo: UPhoto) {
+        shownID = photo.id
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         linkRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let s = scale
@@ -309,9 +333,67 @@ final class CreditView: NSView {
                 ? "The photographer gave no location. This is a best guess from looking at the photo. Open in Google Maps"
                 : "Open in Google Maps"
             link.action = { [weak self] in self?.onOpen?(maps) }
-            stack.addArrangedSubview(link)
             stack.setCustomSpacing(8 * s, after: byline)
-            lastLine = link
+            if !place.guessed, let lat = place.latitude, let lng = place.longitude {
+                // Where in the world: a small map with a pin, and the time there.
+                let lines = NSStackView(views: [link])
+                lines.orientation = .vertical
+                lines.alignment = .leading
+                lines.spacing = 5 * s
+                func timeLine(_ time: String) -> TextLink {
+                    let line = TextLink(symbol: "clock", text: time,
+                                        font: .systemFont(ofSize: 14 * s, weight: .regular),
+                                        accessibility: "Local time there: \(time)")
+                    line.isPassive = true
+                    return line
+                }
+                if let time = WorldCard.localTime(latitude: lat, longitude: lng, country: place.country) {
+                    var line = timeLine(time)
+                    lines.addArrangedSubview(line)
+                    let id = photo.id
+                    WorldCard.lookUpZone(latitude: lat, longitude: lng) { [weak self, weak lines] zone in
+                        let exact = WorldCard.localTime(in: zone)
+                        guard let self, let lines, self.shownID == id, exact != time else { return }
+                        let better = timeLine(exact)
+                        lines.removeArrangedSubview(line)
+                        line.removeFromSuperview()
+                        lines.addArrangedSubview(better)
+                        line = better
+                    }
+                }
+                let mapSize = CGSize(width: 118 * s, height: 74 * s)
+                let map = NSImageView()
+                map.wantsLayer = true
+                map.layer?.cornerRadius = 8 * s
+                map.layer?.cornerCurve = .continuous
+                map.layer?.masksToBounds = true
+                map.layer?.borderWidth = 1
+                map.layer?.borderColor = NSColor.white.withAlphaComponent(0.35).cgColor
+                map.imageScaling = .scaleAxesIndependently
+                map.widthAnchor.constraint(equalToConstant: mapSize.width).isActive = true
+                map.heightAnchor.constraint(equalToConstant: mapSize.height).isActive = true
+                map.isHidden = true
+                map.setAccessibilityLabel("Map of \(place.name)")
+                map.toolTip = "Open in Google Maps"
+                map.addGestureRecognizer(ClickRecognizer { [weak self] in self?.onOpen?(maps) })
+                let row = NSStackView(views: [map, lines])
+                row.spacing = 12 * s
+                row.alignment = .centerY
+                stack.addArrangedSubview(row)
+                lastLine = row
+                let id = photo.id
+                WorldCard.map(latitude: lat, longitude: lng, size: mapSize,
+                              scale: window?.backingScaleFactor ?? 2) { [weak self, weak map] image in
+                    guard let self, let map, let image, self.shownID == id else { return }
+                    map.image = image
+                    map.alphaValue = 0
+                    map.isHidden = false
+                    NSAnimationContext.runAnimationGroup { $0.duration = 0.5; map.animator().alphaValue = 1 }
+                }
+            } else {
+                stack.addArrangedSubview(link)
+                lastLine = link
+            }
         }
 
         var links: [(String, URL?)] = [

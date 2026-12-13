@@ -31,12 +31,14 @@ struct UPhoto {
         let name: String
         let latitude: Double?
         let longitude: Double?
+        /// The country, when given ("Iceland"); helps find the local time.
+        let country: String?
         /// True for a best guess (see LocationGuesser), not the photographer's own.
         let guessed: Bool
 
         /// A best guess; its map link searches for the place name.
         init(guessed place: String) {
-            name = place; latitude = nil; longitude = nil; guessed = true
+            name = place; latitude = nil; longitude = nil; country = nil; guessed = true
         }
 
         /// Google Maps at the photo's coordinates, or a search for the place name.
@@ -63,6 +65,8 @@ struct UPhoto {
             guard !picked.isEmpty else { return nil }
             name = picked
             guessed = false
+            let lastPart = picked.split(separator: ",").last.map { $0.trimmingCharacters(in: .whitespaces) }
+            self.country = country.isEmpty ? lastPart : country
             let pos = j["position"] as? [String: Any]
             let lat = pos?["latitude"] as? Double, lng = pos?["longitude"] as? Double
             // Unsplash sends 0,0 when there are no coordinates.
