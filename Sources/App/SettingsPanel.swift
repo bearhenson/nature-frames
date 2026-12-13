@@ -22,6 +22,7 @@ final class SettingsPanel: NSVisualEffectView {
     private var playValues: [Double] = []
     private let topicsBox = NSStackView()
     private var topicChecks: [(slug: String, button: NSButton)] = []
+    private let searchField = NSTextField()
     private let filterControl: NSSegmentedControl
     private let transitionControl: NSSegmentedControl
     private let clockControl: NSSegmentedControl
@@ -172,6 +173,20 @@ final class SettingsPanel: NSVisualEffectView {
         topicsBox.addArrangedSubview(loading)
         TopicStore.shared.refresh { [weak self] topics in self?.showTopics(topics) }
 
+        // Your own category: any word, searched on Unsplash like the others.
+        searchField.placeholderString = "Add your own: any word, such as lighthouses or foxes"
+        searchField.font = .systemFont(ofSize: 12.5 * s)
+        searchField.target = self
+        searchField.action = #selector(addSearch)
+        searchField.widthAnchor.constraint(equalToConstant: 380 * s).isActive = true
+        let addButton = NSButton(title: "Add", target: self, action: #selector(addSearch))
+        addButton.bezelStyle = .rounded
+        let searchRow = NSStackView(views: [searchField, addButton])
+        searchRow.spacing = 8 * s
+        stack.addArrangedSubview(searchRow)
+        stack.setCustomSpacing(20 * s, after: searchRow)
+        stack.setCustomSpacing(10 * s, after: topicsBox)
+
         // Transition
         stack.addArrangedSubview(header("Transition", "how one photo gives way to the next"))
         transitionControl.selectedSegment = PhotoTransition.allCases.firstIndex(of: Settings.shared.transition) ?? 0
@@ -252,8 +267,15 @@ final class SettingsPanel: NSVisualEffectView {
         let n = Favorites.shared.count
         let favorites = Topic(id: Favorites.slug, slug: Favorites.slug,
                               title: n == 0 ? "♥ Favorites (none yet)" : "♥ Favorites (\(n))")
-        for t in [favorites] + topics.sorted(by: { $0.title < $1.title }) {
+        // Then the viewer's own searches, most recent first.
+        let searches = Settings.shared.searches.map {
+            Topic(id: Settings.searchPrefix + $0, slug: Settings.searchPrefix + $0, title: "🔍 " + $0)
+        }
+        for t in [favorites] + searches + topics.sorted(by: { $0.title < $1.title }) {
             let b = NSButton(checkboxWithTitle: t.title, target: self, action: #selector(topicsChanged))
+            if t.slug.hasPrefix(Settings.searchPrefix) {
+                b.toolTip = "Photos found on Unsplash for “\(t.title.dropFirst(2))”"
+            }
             if t.slug == Favorites.slug {
                 b.toolTip = n == 0 ? "Click ♥ on a photo (or press L) to add it to Favorites"
                                    : "Show the photos you added with ♥"
@@ -320,6 +342,24 @@ final class SettingsPanel: NSVisualEffectView {
     }
 
     @objc private func done() { onClose?() }
+
+    /// Adds the words in the search field as a category, ticked, and shows
+    /// photos for it right away. The last 8 searches stay in the list.
+    @objc private func addSearch() {
+        let words = searchField.stringValue.lowercased()
+            .split { $0.isWhitespace }.joined(separator: " ")
+        guard !words.isEmpty else { return }
+        let term = String(words.prefix(40))
+        searchField.stringValue = ""
+        applyTopics()  // keep any boxes just ticked
+        Settings.shared.searches = [term] + Settings.shared.searches.filter { $0 != term }
+        let slug = Settings.searchPrefix + term
+        var chosen = Settings.shared.topicSlugs.filter { slug != $0 }
+        // A search dropped from the list is no longer chosen either.
+        chosen.removeAll { $0.hasPrefix(Settings.searchPrefix) && !Settings.shared.searches.contains(String($0.dropFirst(Settings.searchPrefix.count))) }
+        Settings.shared.topicSlugs = chosen + [slug]
+        showTopics(TopicStore.shared.topics)
+    }
 
     /// A category was checked or unchecked: switch the slideshow to the new
     /// categories right away. Clicks within a moment of each other are
