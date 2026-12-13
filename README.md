@@ -57,7 +57,8 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - In Settings, **♥ Favorites** is the first category, with how many photos you've added. Tick it alone for a **Favorites-only slideshow**, or with other categories to mix your favorites in. With no favorites yet, it shows other photos as if nothing were ticked.
 - Favorite photos keep their credit, location and links, and the credit reads "♥ Favorites · Nature" (or whichever category the photo came from).
 - Showing favorites costs no Unsplash API requests. Only each photo's details are kept (up to 1,000), in `~/Library/Application Support/Nature Frames/favorites.json`; the images still come from Unsplash. Offline, favorites with a copy in the cache still play.
-- The website version keeps its own Favorites in each browser.
+- **Move Favorites between the Mac and the website.** In Settings, **Export ♥ Favorites** saves them to *Downloads › Nature Frames › Nature Frames Favorites.json*. On the website, Settings › **Import ♥ Favorites** takes that file, and the website's **Export** makes one the Mac takes with **Import ♥ Favorites…**. Importing adds only the photos you don't have yet, so it's safe to do again. It also works between two Macs.
+- Otherwise the website keeps its own Favorites in each browser.
 
 ### Settings (the ⚙︎ gear, top right)
 - **Time on each photo**: 10, 15 or 20 seconds, then every 30 seconds up to 5 minutes, every minute up to 10 minutes, and every 5 minutes up to 30 minutes. The slider snaps to each step, and the change applies right away.
