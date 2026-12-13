@@ -22,6 +22,7 @@ final class SettingsPanel: NSVisualEffectView {
     private var playValues: [Double] = []
     private let topicsBox = NSStackView()
     private var topicChecks: [(slug: String, button: NSButton)] = []
+    private let favoritesNote = NSTextField(labelWithString: "")
     private let filterControl: NSSegmentedControl
     private let transitionControl: NSSegmentedControl
     private let keyField = NSSecureTextField()
@@ -169,6 +170,21 @@ final class SettingsPanel: NSVisualEffectView {
         topicsBox.addArrangedSubview(loading)
         TopicStore.shared.refresh { [weak self] topics in self?.showTopics(topics) }
 
+        // Favorites to and from the website (or another Mac).
+        let exportButton = NSButton(title: "Export ♥ Favorites", target: self, action: #selector(exportFavorites))
+        let importButton = NSButton(title: "Import ♥ Favorites…", target: self, action: #selector(importFavorites))
+        for b in [exportButton, importButton] { b.bezelStyle = .rounded; b.controlSize = .small }
+        exportButton.toolTip = "Saves your Favorites to Downloads › Nature Frames, to import on the website or another Mac"
+        importButton.toolTip = "Adds the Favorites from a file exported by the website or another Mac"
+        favoritesNote.font = .systemFont(ofSize: 11.5 * s)
+        favoritesNote.textColor = .secondaryLabelColor
+        let favRow = NSStackView(views: [exportButton, importButton, favoritesNote])
+        favRow.spacing = 8 * s
+        favRow.alignment = .centerY
+        stack.addArrangedSubview(favRow)
+        stack.setCustomSpacing(10 * s, after: topicsBox)
+        stack.setCustomSpacing(20 * s, after: favRow)
+
         // Transition
         stack.addArrangedSubview(header("Transition", "how one photo gives way to the next"))
         transitionControl.selectedSegment = PhotoTransition.allCases.firstIndex(of: Settings.shared.transition) ?? 0
@@ -302,6 +318,67 @@ final class SettingsPanel: NSVisualEffectView {
     }
 
     @objc private func done() { onClose?() }
+
+    /// Writes "Nature Frames Favorites.json" to Downloads › Nature Frames.
+    @objc private func exportFavorites() {
+        guard !Favorites.shared.isEmpty else { return favoritesNote.stringValue = "No Favorites to export yet." }
+        guard let data = Favorites.shared.exportData() else { return }
+        let count = Favorites.shared.count
+        favoritesNote.stringValue = "Exporting…"
+        // Writing to Downloads can wait on macOS asking for permission, which
+        // the slideshow would hide; step it back while that happens.
+        stepBack { restore in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let dir = Saver.folder
+                let ok = (try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)) != nil
+                    && (try? data.write(to: dir.appendingPathComponent(Favorites.fileName), options: .atomic)) != nil
+                DispatchQueue.main.async {
+                    restore()
+                    self.favoritesNote.stringValue = ok
+                        ? "Saved \(count) to Downloads › Nature Frames › \(Favorites.fileName)"
+                        : "Couldn't save to Downloads."
+                }
+            }
+        }
+    }
+
+    /// Picks a Favorites file and adds its photos.
+    @objc private func importFavorites() {
+        stepBack { restore in
+            let open = NSOpenPanel()
+            open.allowedContentTypes = [.json]
+            open.directoryURL = Saver.folder
+            open.message = "Choose a Nature Frames Favorites file, exported from the website or another Mac"
+            open.prompt = "Import"
+            open.level = .modalPanel
+            NSApp.activate(ignoringOtherApps: true)
+            open.begin { response in
+                restore()
+                guard response == .OK, let url = open.url else { return }
+                do {
+                    let added = try Favorites.shared.importData(try Data(contentsOf: url))
+                    self.favoritesNote.stringValue = added == 0 ? "Nothing new: those are already Favorites."
+                        : "Added \(added) \(added == 1 ? "photo" : "photos") to Favorites."
+                    TopicStore.shared.refresh { topics in self.showTopics(topics) }
+                } catch {
+                    self.favoritesNote.stringValue = "That isn't a Nature Frames Favorites file."
+                }
+            }
+        }
+    }
+
+    /// Lowers the slideshow so a system panel or question can show, and
+    /// hands over a function that puts it back.
+    private func stepBack(_ body: (@escaping () -> Void) -> Void) {
+        NSApp.windows.forEach { if $0.level == .screenSaver { $0.level = .normal } }
+        NSApp.presentationOptions = []
+        body { [weak self] in
+            NSApp.windows.forEach { if $0 is SlideWindow { $0.level = .screenSaver; $0.orderFrontRegardless() } }
+            NSApp.presentationOptions = [.hideDock, .hideMenuBar]
+            NSApp.activate(ignoringOtherApps: true)
+            self?.window?.makeKeyAndOrderFront(nil)
+        }
+    }
 
     /// A category was checked or unchecked: switch the slideshow to the new
     /// categories right away. Clicks within a moment of each other are

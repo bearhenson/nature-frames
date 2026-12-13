@@ -74,6 +74,104 @@ final class Favorites {
         return on
     }
 
+    // MARK: Moving Favorites between the Mac app and the website
+    //
+    // Both versions read and write the same file ("Nature Frames
+    // Favorites.json"): each photo's details in the website's compact form
+    // (id, title, colour, size, image, page, photographer, location), plus
+    // the category it came from. Importing adds the photos not already here.
+
+    static let fileName = "Nature Frames Favorites.json"
+    static let format = "nature-frames-favorites"
+
+    /// The Favorites, newest first, in the shared file format.
+    func exportData() -> Data? {
+        let list: [[String: Any]] = entries.compactMap { e in
+            guard var p = Self.portable(e.json) else { return nil }
+            if let t = e.topic { p["category"] = t }
+            return p
+        }
+        let file: [String: Any] = [
+            "format": Self.format, "version": 1, "app": "Nature Frames for Mac",
+            "exported": ISO8601DateFormatter().string(from: Date()), "favorites": list,
+        ]
+        return try? JSONSerialization.data(withJSONObject: file, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+    }
+
+    enum ImportError: Error { case notFavorites }
+
+    /// Adds the photos in a Favorites file that aren't favorites yet (after
+    /// the ones already here). Returns how many were added.
+    func importData(_ data: Data) throws -> Int {
+        guard let file = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              file["format"] as? String == Self.format,
+              let list = file["favorites"] as? [[String: Any]] else { throw ImportError.notFavorites }
+        var added = 0
+        let now = Date().timeIntervalSince1970
+        for (i, p) in list.enumerated() where entries.count < Self.limit {
+            guard let json = Self.unsplashJSON(p), let id = json["id"] as? String, !contains(id),
+                  UPhoto(json) != nil else { continue }
+            entries.append(Entry(id: id, topic: p["category"] as? String, added: now - Double(i), json: json))
+            added += 1
+        }
+        if added > 0 {
+            save()
+            NotificationCenter.default.post(name: Self.changed, object: nil)
+        }
+        return added
+    }
+
+    /// Unsplash's photo details -> the shared compact form.
+    static func portable(_ j: [String: Any]) -> [String: Any]? {
+        guard let id = j["id"] as? String,
+              let urls = j["urls"] as? [String: Any], let raw = urls["raw"] as? String,
+              let links = j["links"] as? [String: Any], let page = links["html"] as? String,
+              let user = j["user"] as? [String: Any], let name = user["name"] as? String,
+              let username = user["username"] as? String,
+              let profile = (user["links"] as? [String: Any])?["html"] as? String else { return nil }
+        let text = ((j["alt_description"] as? String) ?? (j["description"] as? String) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        var p: [String: Any] = [
+            "id": id, "title": text.isEmpty ? "Untitled" : text.prefix(1).uppercased() + text.dropFirst(),
+            "color": (j["color"] as? String) ?? "#222", "w": (j["width"] as? Double) ?? 3, "h": (j["height"] as? Double) ?? 2,
+            "raw": raw, "page": page, "name": name, "username": username, "profile": profile,
+        ]
+        if let loc = UPhoto.Location(j["location"] as? [String: Any]), !loc.guessed {
+            var l: [String: Any] = ["name": loc.name]
+            if let lat = loc.latitude, let lng = loc.longitude { l["lat"] = lat; l["lng"] = lng }
+            p["location"] = l
+        } else {
+            p["location"] = NSNull()
+        }
+        return p
+    }
+
+    /// The shared compact form -> Unsplash's photo details, as the app keeps them.
+    static func unsplashJSON(_ p: [String: Any]) -> [String: Any]? {
+        guard let id = p["id"] as? String, let raw = p["raw"] as? String, let page = p["page"] as? String,
+              let name = p["name"] as? String, let username = p["username"] as? String,
+              let profile = p["profile"] as? String,
+              raw.hasPrefix("https://images.unsplash.com/"), page.hasPrefix("https://unsplash.com/"),
+              profile.hasPrefix("https://unsplash.com/") else { return nil }
+        let title = (p["title"] as? String) ?? ""
+        var j: [String: Any] = [
+            "id": id, "alt_description": title == "Untitled" ? "" : title,
+            "color": (p["color"] as? String) ?? "#222",
+            "width": (p["w"] as? Double) ?? 3, "height": (p["h"] as? Double) ?? 2,
+            "urls": ["raw": raw, "full": raw + (raw.contains("?") ? "&" : "?") + "q=85&fm=jpg"],
+            "links": ["html": page, "download_location": "https://api.unsplash.com/photos/\(id)/download"],
+            "user": ["name": name, "username": username, "links": ["html": profile]],
+        ]
+        if let l = p["location"] as? [String: Any], let place = l["name"] as? String {
+            var loc: [String: Any] = ["name": place]
+            if let lat = l["lat"] as? Double, let lng = l["lng"] as? Double {
+                loc["position"] = ["latitude": lat, "longitude": lng]
+            }
+            j["location"] = loc
+        }
+        return j
+    }
+
     private func save() {
         let list: [[String: Any]] = entries.map { e in
             var d: [String: Any] = ["photo": e.json, "added": e.added]
