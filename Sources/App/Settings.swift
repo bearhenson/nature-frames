@@ -18,6 +18,21 @@ enum PhotoFilter: String, CaseIterable {
     }
 }
 
+/// How one photo gives way to the next.
+enum PhotoTransition: String, CaseIterable {
+    case crossFade, fadeToBlack, slide, push, zoom
+
+    var title: String {
+        switch self {
+        case .crossFade: return "Cross-fade"
+        case .fadeToBlack: return "Fade to Black"
+        case .slide: return "Slide"
+        case .push: return "Push"
+        case .zoom: return "Zoom"
+        }
+    }
+}
+
 final class Settings {
     static let shared = Settings()
     static let changed = Notification.Name("NatureFramesSettingsChanged")
@@ -51,6 +66,11 @@ final class Settings {
         (300, "5 minutes"), (600, "10 minutes"), (900, "15 minutes"), (1200, "20 minutes"),
         (1800, "30 minutes"), (2700, "45 minutes"), (3600, "1 hour"), (0, "Never"),
     ]
+
+    var transition: PhotoTransition {
+        get { PhotoTransition(rawValue: d.string(forKey: "Transition") ?? "") ?? .crossFade }
+        set { d.set(newValue.rawValue, forKey: "Transition") }
+    }
 
     var filter: PhotoFilter {
         get { PhotoFilter(rawValue: d.string(forKey: "Filter") ?? "") ?? .original }

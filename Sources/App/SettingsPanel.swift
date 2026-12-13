@@ -1,5 +1,6 @@
 // The Settings panel, shown over the slideshow from the gear button:
-// photo duration, idle start time, Unsplash categories (topics) and photo filter.
+// photo duration, idle start time, Unsplash categories (topics), transition
+// and photo filter.
 // The access key field is hidden for now (see `showKeyField`); the key comes
 // from the project's .env file.
 
@@ -20,6 +21,7 @@ final class SettingsPanel: NSVisualEffectView {
     private let topicsBox = NSStackView()
     private var topicChecks: [(slug: String, button: NSButton)] = []
     private let filterControl: NSSegmentedControl
+    private let transitionControl: NSSegmentedControl
     private let keyField = NSSecureTextField()
     private let keyStatus = NSTextField(labelWithString: "")
     private var applyTopicsWork: DispatchWorkItem?
@@ -29,6 +31,8 @@ final class SettingsPanel: NSVisualEffectView {
         s = max(0.8, min(scale, 1.4))
         filterControl = NSSegmentedControl(labels: PhotoFilter.allCases.map(\.title),
                                            trackingMode: .selectOne, target: nil, action: nil)
+        transitionControl = NSSegmentedControl(labels: PhotoTransition.allCases.map(\.title),
+                                               trackingMode: .selectOne, target: nil, action: nil)
         super.init(frame: .zero)
         material = .hudWindow
         blendingMode = .withinWindow
@@ -132,6 +136,16 @@ final class SettingsPanel: NSVisualEffectView {
         topicsBox.addArrangedSubview(loading)
         TopicStore.shared.refresh { [weak self] topics in self?.showTopics(topics) }
 
+        // Transition
+        stack.addArrangedSubview(header("Transition", "how one photo gives way to the next"))
+        transitionControl.selectedSegment = PhotoTransition.allCases.firstIndex(of: Settings.shared.transition) ?? 0
+        transitionControl.target = self
+        transitionControl.action = #selector(transitionChanged)
+        transitionControl.segmentDistribution = .fillEqually
+        transitionControl.widthAnchor.constraint(equalToConstant: 600 * s).isActive = true
+        stack.addArrangedSubview(transitionControl)
+        stack.setCustomSpacing(20 * s, after: transitionControl)
+
         // Filter
         stack.addArrangedSubview(header("Filter"))
         filterControl.selectedSegment = PhotoFilter.allCases.firstIndex(of: Settings.shared.filter) ?? 0
@@ -227,6 +241,11 @@ final class SettingsPanel: NSVisualEffectView {
     @objc private func idleChanged() {
         let i = idlePopup.indexOfSelectedItem
         if idleValues.indices.contains(i) { Settings.shared.idleSeconds = idleValues[i] }
+    }
+
+    @objc private func transitionChanged() {
+        let i = transitionControl.selectedSegment
+        if PhotoTransition.allCases.indices.contains(i) { Settings.shared.transition = PhotoTransition.allCases[i] }
     }
 
     @objc private func filterChanged() {

@@ -20,12 +20,22 @@ final class Feed {
         case rateLimited
     }
 
-    private var queue: [UPhoto] = []
+    /// Photos waiting to be shown, one pool per category ("" = any photo).
+    private var pools: [String: [UPhoto]] = [:]
+    /// The categories in a shuffled order; each photo takes the next one,
+    /// so every category gets its turn and the order doesn't feel mechanical.
+    private var deck: [String] = []
+    /// A pool this small asks Unsplash for 30 more.
+    private let refillBelow = 6
     private var history: [UPhoto] = []     // recently shown, for replay when the API is unavailable
     private var seen: [String] = []        // recent IDs, to avoid repeats
     private var ready: [Item] = []
     private var loading = 0
-    private var fetching = false
+    /// Categories with a request to Unsplash in flight.
+    private var fetching: Set<String> = []
+    /// Until then, wait for every category's first batch before picking
+    /// photos, so the first few aren't all from whichever answered first.
+    private var startMixAt = Date.distantPast
     private var apiPausedUntil = Date.distantPast
     private var waiters: [(Item) -> Void] = []
     private var generation = 0
@@ -37,6 +47,7 @@ final class Feed {
     }
 
     init() {
+        waitForAllCategories()
         NotificationCenter.default.addObserver(forName: Settings.topicsChanged, object: nil, queue: .main) {
             [weak self] _ in self?.reset()
         }
@@ -45,11 +56,13 @@ final class Feed {
     /// Start over with the current topics (keeps the photo on screen).
     func reset() {
         generation += 1
-        queue.removeAll()
+        pools.removeAll()
+        deck.removeAll()
         ready.removeAll()
         loading = 0
-        fetching = false
+        fetching = []
         apiPausedUntil = .distantPast
+        waitForAllCategories()
         fill()
     }
 
@@ -71,8 +84,21 @@ final class Feed {
         }
     }
 
+    /// The chosen categories, or "" for any photo when none is chosen.
+    private var categories: [String] {
+        let slugs = Settings.shared.topicSlugs
+        return slugs.isEmpty ? [""] : slugs
+    }
+
+    private func waitForAllCategories() {
+        startMixAt = Date().addingTimeInterval(4)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4.1) { [weak self] in self?.fill() }
+    }
+
     private func fill() {
-        if queue.count < 8 { fetchMore() }
+        fetchMore()
+        let firstBatchesDue = categories.contains { pools[$0] == nil && fetching.contains($0) }
+        if firstBatchesDue && Date() < startMixAt { return }
         while ready.count + loading < 2 + waiters.count {
             guard let photo = nextPhoto() else { break }
             load(photo)
@@ -80,7 +106,24 @@ final class Feed {
     }
 
     private func nextPhoto() -> UPhoto? {
-        if !queue.isEmpty { return queue.removeFirst() }
+        let cats = categories
+        // Deal from the categories in turn. A category still waiting for its
+        // first batch is skipped this time round and joins in when it arrives.
+        for _ in 0..<(cats.count * 2) {
+            if deck.isEmpty {
+                var d = cats.shuffled()
+                // Don't let the new round start with the category just shown.
+                if d.count > 1, d.first == lastCategory { d.swapAt(0, d.count - 1) }
+                deck = d
+            }
+            let c = deck.removeFirst()
+            if var pool = pools[c], !pool.isEmpty {
+                lastCategory = c
+                let photo = pool.removeFirst()
+                pools[c] = pool
+                return photo
+            }
+        }
         // API unavailable: replay something shown earlier, oldest first.
         if !history.isEmpty && Date() < apiPausedUntil {
             return history.removeFirst()
@@ -88,24 +131,32 @@ final class Feed {
         return nil
     }
 
-    private var topicTurn = 0
+    private var lastCategory: String?
 
+    /// Asks Unsplash for 30 more photos for every category running low.
+    /// Right after a change that's each chosen category at once (one request
+    /// each), so they all mix in from the start.
     private func fetchMore() {
-        guard !fetching, Date() >= apiPausedUntil else { return }
-        fetching = true
+        guard Date() >= apiPausedUntil else { return }
+        for cat in categories where (pools[cat]?.count ?? 0) < refillBelow && !fetching.contains(cat) {
+            fetch(cat)
+        }
+    }
+
+    private func fetch(_ cat: String) {
+        fetching.insert(cat)
         let gen = generation
-        let slugs = Settings.shared.topicSlugs
 
         let handle: (Result<[UPhoto], UnsplashError>) -> Void = { [weak self] result in
             guard let self, gen == self.generation else { return }
-            self.fetching = false
+            self.fetching.remove(cat)
             switch result {
             case .success(let photos):
                 self.status = .ok
-                let fresh = photos.filter { !self.seen.contains($0.id) }
-                // Shuffle with what's waiting, so several categories mix together.
-                self.queue = (self.queue + fresh).shuffled()
-                if photos.isEmpty { self.pauseAPI(for: 30) }
+                let waiting = Set(self.pools.values.joined().map(\.id))
+                let fresh = photos.filter { !self.seen.contains($0.id) && !waiting.contains($0.id) }
+                self.pools[cat, default: []] += fresh.shuffled()  // [] marks "answered"
+                if fresh.isEmpty { self.pauseAPI(for: 30) }
             case .failure(.noKey):
                 self.status = .noKey
             case .failure(.badKey):
@@ -120,10 +171,7 @@ final class Feed {
             self.fill()
         }
 
-        // Take turns between the chosen categories (any photo when none).
-        let slug: String? = slugs.isEmpty ? nil : slugs[topicTurn % slugs.count]
-        topicTurn += 1
-        Unsplash.shared.randomPhotos(topic: slug, done: handle)
+        Unsplash.shared.randomPhotos(topic: cat.isEmpty ? nil : cat, done: handle)
     }
 
     private func pauseAPI(for seconds: TimeInterval) {
@@ -147,7 +195,7 @@ final class Feed {
                     self.status = .ok
                     self.remember(photo)
                     self.deliver(Item(photo: photo, image: image))
-                } else if self.history.isEmpty && self.queue.isEmpty {
+                } else if self.history.isEmpty && self.pools.values.allSatisfy({ $0.isEmpty }) {
                     self.status = .offline
                     self.pauseAPI(for: 30)
                 }

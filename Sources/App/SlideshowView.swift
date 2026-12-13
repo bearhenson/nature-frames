@@ -500,16 +500,16 @@ final class SlideshowView: NSView {
     private func goBack() {
         guard running, shownIndex > 0 else { return }
         shownIndex -= 1
-        show(shown[shownIndex])
+        show(shown[shownIndex], backward: true)
     }
 
-    private func show(_ item: Feed.Item) {
+    private func show(_ item: Feed.Item, backward: Bool = false) {
         let filter = Settings.shared.filter
         DispatchQueue.global(qos: .userInitiated).async {
             let image = Filters.apply(filter, to: item.image)
             DispatchQueue.main.async {
                 guard self.running else { return }
-                self.present(item, image)
+                self.present(item, image, backward: backward)
                 self.scheduleAdvance()
             }
         }
@@ -538,7 +538,9 @@ final class SlideshowView: NSView {
 
     // MARK: Presenting photos
 
-    private func present(_ item: Feed.Item, _ image: CGImage) {
+    /// Shows a photo with the transition chosen in Settings. `backward`
+    /// (going back with ←) makes Slide and Push come in from the left.
+    private func present(_ item: Feed.Item, _ image: CGImage, backward: Bool = false) {
         current = item
         updateStatus()
         let incoming = back
@@ -565,20 +567,17 @@ final class SlideshowView: NSView {
         incoming.transform = end
         incoming.add(drift, forKey: "drift")
 
-        let fadeIn = CABasicAnimation(keyPath: "opacity")
-        fadeIn.fromValue = 0
-        fadeIn.toValue = 1
-        fadeIn.duration = fade
-        fadeIn.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        incoming.opacity = 1
-        incoming.add(fadeIn, forKey: "fade")
-
         let outgoing = front
-        DispatchQueue.main.asyncAfter(deadline: .now() + fade) { [weak self] in
+        let length = transition(from: outgoing, to: incoming, backward: backward)
+        DispatchQueue.main.asyncAfter(deadline: .now() + length) { [weak self] in
             guard let self else { return }
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            if outgoing !== self.front { outgoing.opacity = 0 }
+            if outgoing !== self.front {
+                outgoing.opacity = 0
+                outgoing.removeAnimation(forKey: "move")
+                outgoing.position = CGPoint(x: self.bounds.midX, y: self.bounds.midY)
+            }
             CATransaction.commit()
         }
         front = incoming
@@ -595,6 +594,66 @@ final class SlideshowView: NSView {
             self.setOverlay(visible: true, duration: 1.0)
             if !self.controlsActive { self.scheduleCreditHide(after: self.creditSeconds + 1.0) }
         })
+    }
+
+    /// Animates the change of photo; returns how long it takes.
+    private func transition(from outgoing: CALayer, to incoming: CALayer, backward: Bool) -> TimeInterval {
+        let ease = CAMediaTimingFunction(name: .easeInEaseOut)
+        let now = CACurrentMediaTime()
+        func animate(_ layer: CALayer, _ key: String, from: Any, to: Any,
+                     duration: TimeInterval, delay: TimeInterval = 0, name: String) {
+            let a = CABasicAnimation(keyPath: key)
+            a.fromValue = from
+            a.toValue = to
+            a.duration = duration
+            a.timingFunction = ease
+            if delay > 0 { a.beginTime = now + delay; a.fillMode = .backwards }
+            layer.add(a, forKey: name)
+        }
+        let midX = bounds.midX
+        let w = bounds.width * (backward ? -1 : 1)
+        // Only the explicit animations below; no implicit ones from setting values.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        incoming.opacity = 1
+
+        switch Settings.shared.transition {
+        case .crossFade:
+            animate(incoming, "opacity", from: 0, to: 1, duration: fade, name: "fade")
+            return fade
+        case .fadeToBlack:
+            // The old photo fades to black, then the new one fades up.
+            let half = fade * 0.75
+            outgoing.opacity = 0
+            animate(outgoing, "opacity", from: 1, to: 0, duration: half, name: "fade")
+            animate(incoming, "opacity", from: 0, to: 1, duration: half, delay: half, name: "fade")
+            return half * 2
+        case .slide:
+            // The new photo slides in over the old one.
+            let d = 1.3
+            animate(incoming, "position.x", from: midX + w, to: midX, duration: d, name: "move")
+            return d
+        case .push:
+            // The new photo pushes the old one off the screen.
+            let d = 1.3
+            animate(incoming, "position.x", from: midX + w, to: midX, duration: d, name: "move")
+            animate(outgoing, "position.x", from: midX, to: midX - w, duration: d, name: "move")
+            outgoing.position.x = midX - w
+            return d
+        case .zoom:
+            // The new photo settles in from slightly larger while it fades in.
+            let d = 1.6
+            animate(incoming, "opacity", from: 0, to: 1, duration: d, name: "fade")
+            let grow = CABasicAnimation(keyPath: "transform.scale")
+            grow.fromValue = 0.18
+            grow.toValue = 0
+            grow.isAdditive = true
+            grow.duration = d
+            grow.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            incoming.add(grow, forKey: "zoom")
+            return d
+        }
     }
 
     private func refilterCurrent() {

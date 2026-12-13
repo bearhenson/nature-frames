@@ -10,7 +10,7 @@ Nothing is stored on your Mac. Every photo comes fresh from Unsplash.
 
 ### The slideshow
 - **Full-screen photos on every display**, each screen showing a different photo.
-- **A slow drift and cross-fade** between photos.
+- **A slow drift** on each photo, and a **transition** of your choice between them.
 - **The photo comes first.** The title and photographer credit show for about 3 seconds, then fade away.
 - **Where it was taken.** When the photographer added a location (about two photos in three), it shows under the credit with a 📍 pin. Click it to open the spot in **Google Maps**.
 - **Starts when the Mac is idle**, after the time you choose in Settings (1½ minutes at first). It stays out of the way when the screen is locked or asleep, when the Mac's own screen saver is running, or while a video is playing.
@@ -28,7 +28,8 @@ Nothing is stored on your Mac. Every photo comes fresh from Unsplash.
 ### Settings (the ⚙︎ gear, top right)
 - **Time on each photo**: 5 seconds to 2 minutes. It applies right away.
 - **Start automatically**: how long the Mac must be idle before the slideshow starts, from 1 minute to 1 hour, or **Never**. It applies right away, with no restart.
-- **Categories**: any mix of Unsplash topics, such as Nature, Animals, Travel and Textures. The slideshow switches to the new categories as soon as you tick a box. With none checked, any photo can show.
+- **Categories**: any mix of Unsplash topics, such as Nature, Animals, Travel and Textures. Photos from all the chosen categories are mixed together from the first photo on, each category taking its turn in a shuffled order. The slideshow switches as soon as you tick a box. With none checked, any photo can show.
+- **Transition**: how one photo gives way to the next: **Cross-fade**, **Fade to Black**, **Slide** (the new photo slides in over the old one), **Push** (the new photo pushes the old one off the screen) or **Zoom** (the new photo settles in from slightly larger). Going back with ← makes Slide and Push come from the left.
 - **Filter**: Original, Ansel Adams (dramatic black and white), Sepia, Moody, Faded Film and Vintage. It applies right away.
 - Esc or Done closes Settings.
 

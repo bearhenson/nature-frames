@@ -15,6 +15,8 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] Idle time before it starts, in Settings (1 minute to 1 hour, or Never)
 - [x] The photo's location under the credit, with a link to Google Maps
 - [x] Changing categories in Settings switches the slideshow right away
+- [x] Several categories mix together from the first photo
+- [x] Transition choice: Cross-fade, Fade to Black, Slide, Push, Zoom
 
 ## 🎯 Milestone 1: Easier to share
 - [ ] Apply for Unsplash **production** access (higher rate limit) once the app is ready to share
