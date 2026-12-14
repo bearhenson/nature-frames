@@ -30,6 +30,9 @@ final class SettingsPanel: NSVisualEffectView {
     private let keyField = NSSecureTextField()
     private let keyStatus = NSTextField(labelWithString: "")
     private var applyTopicsWork: DispatchWorkItem?
+    /// Edit list: each category shows a remove button instead of a checkbox.
+    private var editingTopics = false
+    private let editTopicsButton = NSButton(title: "Edit list", target: nil, action: nil)
 
     init(scale: CGFloat, feed: Feed) {
         self.feed = feed
@@ -164,7 +167,16 @@ final class SettingsPanel: NSVisualEffectView {
         stack.setCustomSpacing(20 * s, after: timing)
 
         // Categories
-        stack.addArrangedSubview(header("Categories", "Unsplash topics · ♥ Favorites: photos you loved · none checked shows any photo"))
+        editTopicsButton.target = self
+        editTopicsButton.action = #selector(toggleEditTopics)
+        editTopicsButton.bezelStyle = .rounded
+        editTopicsButton.controlSize = .small
+        editTopicsButton.toolTip = "Remove categories you never use, so there are fewer to choose from"
+        let categoriesHead = NSStackView(views: [header("Categories", "Unsplash topics · ♥ Favorites: photos you loved · none checked shows any photo"),
+                                                 editTopicsButton])
+        categoriesHead.spacing = 12 * s
+        categoriesHead.alignment = .centerY
+        stack.addArrangedSubview(categoriesHead)
         topicsBox.orientation = .vertical
         topicsBox.alignment = .leading
         stack.addArrangedSubview(topicsBox)
@@ -299,7 +311,14 @@ final class SettingsPanel: NSVisualEffectView {
         let searches = Settings.shared.searches.map {
             Topic(id: Settings.searchPrefix + $0, slug: Settings.searchPrefix + $0, title: "🔍 " + $0)
         }
-        for t in [favorites] + searches + topics.sorted(by: { $0.title < $1.title }) {
+        let hidden = Set(Settings.shared.hiddenTopics)
+        let shownTopics = topics.filter { !hidden.contains($0.slug) }.sorted(by: { $0.title < $1.title })
+        for t in [favorites] + searches + shownTopics {
+            if editingTopics {
+                row.append(removableCell(t))
+                if row.count == columns { grid.addRow(with: row); row = [] }
+                continue
+            }
             let b = NSButton(checkboxWithTitle: t.title, target: self, action: #selector(topicsChanged))
             if t.slug.hasPrefix(Settings.searchPrefix) {
                 b.toolTip = "Photos found on Unsplash for “\(t.title.dropFirst(2))”"
@@ -321,6 +340,77 @@ final class SettingsPanel: NSVisualEffectView {
             grid.addRow(with: row)
         }
         topicsBox.addArrangedSubview(grid)
+        if editingTopics {
+            let removedCount = topics.filter { hidden.contains($0.slug) }.count
+            let note = NSTextField(labelWithString: "Click ⊖ to remove a category. Your own searches can be added again below.")
+            note.font = .systemFont(ofSize: 11.5 * s)
+            note.textColor = .secondaryLabelColor
+            let restore = NSButton(title: "Bring back \(removedCount) removed", target: self, action: #selector(restoreTopics))
+            restore.bezelStyle = .rounded
+            restore.controlSize = .small
+            restore.isEnabled = removedCount > 0
+            let editRow = NSStackView(views: [restore, note])
+            editRow.spacing = 10 * s
+            editRow.alignment = .centerY
+            topicsBox.addArrangedSubview(editRow)
+        }
+    }
+
+    /// A category in Edit list mode: a red remove button and its name.
+    /// ♥ Favorites always stays.
+    private func removableCell(_ t: Topic) -> NSView {
+        let label = NSTextField(labelWithString: t.title)
+        label.font = .systemFont(ofSize: 12.5 * s)
+        label.lineBreakMode = .byTruncatingTail
+        let cell: NSStackView
+        if t.slug == Favorites.slug {
+            label.textColor = .tertiaryLabelColor
+            let spacer = NSView()
+            spacer.widthAnchor.constraint(equalToConstant: 16 * s).isActive = true
+            cell = NSStackView(views: [spacer, label])
+        } else {
+            let remove = NSButton(image: NSImage(systemSymbolName: "minus.circle.fill",
+                                                 accessibilityDescription: "Remove \(t.title)")!,
+                                  target: self, action: #selector(removeTopic(_:)))
+            remove.isBordered = false
+            remove.contentTintColor = .systemRed
+            remove.identifier = NSUserInterfaceItemIdentifier(t.slug)
+            remove.toolTip = "Remove \(t.title) from the list"
+            remove.widthAnchor.constraint(equalToConstant: 16 * s).isActive = true
+            cell = NSStackView(views: [remove, label])
+        }
+        cell.spacing = 4 * s
+        cell.alignment = .centerY
+        cell.widthAnchor.constraint(equalToConstant: 138 * s).isActive = true
+        return cell
+    }
+
+    @objc private func toggleEditTopics() {
+        applyTopics()  // keep any boxes just ticked
+        editingTopics.toggle()
+        editTopicsButton.title = editingTopics ? "Done editing" : "Edit list"
+        showTopics(TopicStore.shared.topics)
+    }
+
+    /// Removes a category from the list (and from the chosen ones). Saved,
+    /// so it stays removed next time.
+    @objc private func removeTopic(_ sender: NSButton) {
+        guard let slug = sender.identifier?.rawValue else { return }
+        if let words = TopicStore.searchWords(slug) {
+            Settings.shared.searches.removeAll { $0 == words }
+        } else if !Settings.shared.hiddenTopics.contains(slug) {
+            Settings.shared.hiddenTopics.append(slug)
+        }
+        if Settings.shared.topicSlugs.contains(slug) {
+            Settings.shared.topicSlugs.removeAll { $0 == slug }  // the slideshow switches over
+        }
+        showTopics(TopicStore.shared.topics)
+    }
+
+    /// Puts every removed Unsplash category back in the list (unticked).
+    @objc private func restoreTopics() {
+        Settings.shared.hiddenTopics = []
+        showTopics(TopicStore.shared.topics)
     }
 
     private var durationStepValue: Double {
@@ -470,7 +560,10 @@ final class SettingsPanel: NSVisualEffectView {
         applyTopicsWork?.cancel()
         applyTopicsWork = nil
         guard !topicChecks.isEmpty else { return false }
-        let chosen = topicChecks.filter { $0.button.state == .on }.map(\.slug)
+        // Keep chosen categories that aren't in the list (not loaded yet).
+        let listed = Set(topicChecks.map(\.slug))
+        let chosen = Settings.shared.topicSlugs.filter { !listed.contains($0) }
+            + topicChecks.filter { $0.button.state == .on }.map(\.slug)
         guard Set(chosen) != Set(Settings.shared.topicSlugs) else { return false }
         Settings.shared.topicSlugs = chosen  // the feed and slideshow switch over
         return true

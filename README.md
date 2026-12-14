@@ -28,10 +28,12 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 ### Keyboard and mouse
 - **L** adds the photo on screen to Favorites, or removes it.
 - **← and →** go to the previous and next photo. The last 12 photos on each screen are kept for going back.
+- **The ‹ and › buttons** at the left and right edges of the screen do the same with a click. They show with the other controls, and ‹ is dimmed when there's no earlier photo to go back to.
 - **Space** pauses the slideshow: the photo stays and holds still, and a **Paused** badge shows in the middle of the screen, then a small "Paused · Space to resume" pill stays in the top-left corner. Press Space again and a **Resuming** badge shows as the slideshow carries on. ← and → still browse while paused.
 - **The Pause button** (❚❚, below the ♥ button) does the same as Space, and turns into ▶ Play while paused.
 - **Double-click** the photo to add it to Favorites, with a big heart that pops up in the middle, as on Instagram.
 - **Esc** is the only key that ends the slideshow. A hint in the top-right corner says so when the slideshow starts and whenever the controls are showing.
+- **Click the photo** to hide the controls: the credit, links and buttons fade gently away (a little faster than when they fade on their own), so you can look at the photo. A small nudge of the mouse right after doesn't bring them straight back; a real move or another click does. Clicks on a button or link still do what they say.
 - **Move the mouse** (or click, or press another key) to bring back the credit and the links:
   - **More by the photographer** opens their Unsplash profile.
   - **This photo & related images** opens the photo's Unsplash page.
@@ -69,6 +71,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - **Play for**: how long the slideshow plays before the Mac's screen saver (or display sleep) takes over, from 5 minutes to 4 hours, or **Until I press Esc**. It counts from when the slideshow started and applies right away.
 - **Categories**: **♥ Favorites** (see [Favorites](#favorites-)), and any mix of Unsplash topics, such as Nature, Animals, Travel and Textures, plus **NASA**: photos from NASA's own Unsplash account (astronauts, planets, rocket launches), with a "More NASA photos" link to it. Photos from all the chosen categories are mixed together from the first photo on, each category taking its turn in a shuffled order. The slideshow switches as soon as you tick a box. With none checked, any photo can show.
 - **Your own categories**: type any word under the categories, such as *lighthouses* or *foxes*, and press **Add**. It's ticked straight away and mixes in like any other category, searched on Unsplash with the same one request per 30 photos. The last 8 you added stay in the list (with a 🔍) to tick or untick later.
+- **Fewer categories to choose from**: click **Edit list** beside Categories, then the red ⊖ next to any category you never use. It leaves the list (and stops showing, if it was ticked), and stays gone the next time you open Settings. **Bring back … removed** puts the Unsplash categories back; your own searches can be added again by typing them. ♥ Favorites always stays. Click **Done editing** to tick boxes again.
 - **Transition**: how one photo gives way to the next: **Cross-fade**, **Fade to Black**, **Slide** (the new photo slides in over the old one), **Push** (the new photo pushes the old one off the screen) or **Zoom** (the new photo settles in from slightly larger). Going back with ← makes Slide and Push come from the left.
 - **Filter**: Original, Ansel Adams (dramatic black and white), Sepia, Moody, Faded Film and Vintage. It applies right away.
 - **Clock**: **Off**, **Time**, or **Time and date**, shown small in the bottom-right corner of every display. It follows the Mac's 12- or 24-hour setting.

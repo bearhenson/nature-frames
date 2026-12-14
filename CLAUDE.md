@@ -14,13 +14,13 @@ The owner isn't a Swift developer. So:
 - **Follow the Unsplash API guidelines:** hotlink the image URLs Unsplash returns, always show the photographer's name with a link to their profile, and add `utm_source=nature_frames&utm_medium=referral` to every Unsplash link (`Unsplash.withUTM`). Skip Unsplash+ (premium) photos.
 - **Respect the demo rate limit (50 requests an hour).** Batch requests (30 photos each), don't add per-photo API calls, keep the saved upcoming photos, and keep the cache fallback in `Feed`. The slideshow opens on every idle start, so anything a launch fetches is multiplied by how often the Mac goes idle.
 - **The photo comes first.** Text and controls stay hidden except for the brief credit on each new photo, or when the mouse moves.
-- **Only Esc ends the slideshow.** Clicks and other keys show the controls; ← and → browse. Clicking an Unsplash link also closes it, because the browser opens.
+- **Only Esc ends the slideshow.** A click on the photo shows the controls, or fades them away if they're up; other keys show them; ← and → (and the ‹ › buttons) browse. Clicking an Unsplash link also closes it, because the browser opens.
 - **Keep `README.md` current.** Every change that adds, removes or changes a feature also updates the Features list in `README.md`, in the same commit. Tick off `ROADMAP.md` items as they're done.
 
 ## Map
 - `Sources/App/main.swift`: app setup, one borderless window per display at screen-saver level, keeping the display awake for the "Play for" time (`Settings.playMinutes`, saved as `KeepDisplayAwakeMinutes`, 0 = until Esc), quitting when the Mac's screen saver starts, or the Mac locks or sleeps
 - `Sources/App/SlideshowView.swift`: the slideshow (drift, transitions in `transition(from:to:backward:)`, credit, location link, hint, gear, arrow-key history, keyboard and mouse)
-- `Sources/App/SettingsPanel.swift`: the Settings panel (duration, idle start, categories, filter). The access key field is hidden behind `SettingsPanel.showKeyField`
+- `Sources/App/SettingsPanel.swift`: the Settings panel (duration, idle start, categories with an Edit list mode that removes them, saved as `HiddenTopics`, filter). The access key field is hidden behind `SettingsPanel.showKeyField`
 - `Sources/App/Settings.swift`: saved settings (`UserDefaults`, domain `local.natureframes`), the transition styles and the photo filters (Core Image)
 - `Sources/App/Feed.swift`: the photo stream shared by all screens. One pool of photos per category, dealt in a shuffled turn so categories mix; each pool refills itself (30 photos, one request) when low. Preloads images and handles rate limits and offline
 - `Sources/App/Saver.swift`: the save button's work: downloads the full-size photo (`urls.full`), calls the photo's `download_location` (required by the Unsplash guidelines for downloads), and writes the image and a Markdown note to `~/Downloads/Nature Frames`

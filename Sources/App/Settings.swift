@@ -99,6 +99,14 @@ final class Settings {
         set { d.set(Array(newValue.prefix(Self.searchesKept)), forKey: "Searches") }
     }
     static let searchesKept = 8
+
+    /// Categories the viewer removed from the list in Settings (Edit list),
+    /// so there are fewer to choose from. Unsplash topic slugs; the
+    /// viewer's own searches are simply dropped from `searches` instead.
+    var hiddenTopics: [String] {
+        get { d.stringArray(forKey: "HiddenTopics") ?? [] }
+        set { d.set(newValue, forKey: "HiddenTopics") }
+    }
     static let searchPrefix = "search:"
 
     /// Seconds the Mac must be idle before the slideshow starts by itself;

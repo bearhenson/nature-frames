@@ -466,6 +466,14 @@ final class SlideshowView: NSView {
     private let heartButton: PillButton
     /// Pause / Play, for those who don't know about the Space bar.
     private let pauseButton: PillButton
+    /// Previous and next photo, at the left and right edges while the
+    /// controls are up (the same as ← and →).
+    private let prevButton: PillButton
+    private let nextButton: PillButton
+    /// Where a click on the photo hid the controls: small movements of the
+    /// mouse near there don't bring them straight back.
+    private var hiddenByClickAt: NSPoint?
+    private var singleClickWork: DispatchWorkItem?
     private let saveNote = NSTextField(labelWithString: "")
     private let saveNotePill = NSView()
     private var saving = false
@@ -533,6 +541,8 @@ final class SlideshowView: NSView {
                                 accessibility: "Save this photo to Downloads")
         heartButton = PillButton(symbol: "heart", size: 14 * s, accessibility: "Add to Favorites")
         pauseButton = PillButton(symbol: "pause.fill", size: 14 * s, accessibility: "Pause")
+        prevButton = PillButton(symbol: "chevron.left", size: 17 * s, accessibility: "Previous photo")
+        nextButton = PillButton(symbol: "chevron.right", size: 17 * s, accessibility: "Next photo")
         super.init(frame: frame)
 
         wantsLayer = true
@@ -611,6 +621,17 @@ final class SlideshowView: NSView {
         chrome.translatesAutoresizingMaskIntoConstraints = false
         addSubview(chrome)
 
+        prevButton.action = { [weak self] in self?.goBack(); self?.activateControls() }
+        prevButton.toolTip = "Previous photo (←)"
+        nextButton.action = { [weak self] in self?.advance(); self?.activateControls() }
+        nextButton.toolTip = "Next photo (→)"
+        for b in [prevButton, nextButton] {
+            b.alphaValue = 0
+            b.isHidden = true   // no clicks while faded out
+            b.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(b)
+        }
+
         statusLabel.attributedStringValue = Style.text("", font: .systemFont(ofSize: 18 * s))
         statusLabel.alignment = .center
         statusLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -652,6 +673,10 @@ final class SlideshowView: NSView {
 
         NSLayoutConstraint.activate([
             chrome.topAnchor.constraint(equalTo: topAnchor, constant: 28 * s),
+            prevButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32 * s),
+            prevButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            nextButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -32 * s),
+            nextButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             pausedPill.topAnchor.constraint(equalTo: topAnchor, constant: 28 * s),
             pausedPill.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32 * s),
             chrome.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -32 * s),
@@ -832,6 +857,7 @@ final class SlideshowView: NSView {
         current = item
         updateStatus()
         updateHeart()
+        if controlsActive { setNavButtons(visible: true, duration: 0.3) }  // dim ‹ at the first photo
         let incoming = back
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -1043,8 +1069,27 @@ final class SlideshowView: NSView {
                 ctx.duration = 0.4
                 chrome.animator().alphaValue = 1
             }
+            setNavButtons(visible: true, duration: 0.4)
         }
         scheduleControlsHide(after: creditSeconds)
+    }
+
+    /// Fades the previous and next buttons in or out. The previous button
+    /// is dimmed when there's no earlier photo to go back to.
+    private func setNavButtons(visible: Bool, duration: TimeInterval) {
+        let owner = leader ?? self
+        let canGoBack = owner.shownIndex > 0
+        if visible { prevButton.isHidden = false; nextButton.isHidden = false }
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = duration
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            prevButton.animator().alphaValue = visible ? (canGoBack ? 1 : 0.35) : 0
+            nextButton.animator().alphaValue = visible ? 1 : 0
+        }, completionHandler: { [weak self] in
+            guard let self, !self.controlsActive else { return }
+            self.prevButton.isHidden = true
+            self.nextButton.isHidden = true
+        })
     }
 
     /// Shows just the top-right hint (Esc to exit, arrows) for a few seconds.
@@ -1070,19 +1115,24 @@ final class SlideshowView: NSView {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: w)
     }
 
-    private func deactivateControls() {
+    /// Fades the controls away: slowly on their own after a while, or
+    /// quicker (`duration` 0.7) when the viewer clicks the photo.
+    private func deactivateControls(force: Bool = false, duration: TimeInterval = 1.6) {
         // Stay up while Settings is open or the pointer rests on a control.
-        if settingsPanel != nil || saving || pointerOverControls() {
+        if !force && (settingsPanel != nil || saving || pointerOverControls()) {
             scheduleControlsHide(after: 1)
             return
         }
+        hideControlsWork?.cancel()
         controlsActive = false
-        setOverlay(visible: false, duration: 1.6)
-        credit.setLinksVisible(false, duration: 1.6)
+        setOverlay(visible: false, duration: duration)
+        credit.setLinksVisible(false, duration: duration)
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 1.6
+            ctx.duration = duration
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             chrome.animator().alphaValue = 0
         }
+        setNavButtons(visible: false, duration: duration)
         NSCursor.setHiddenUntilMouseMoves(true)
     }
 
@@ -1091,6 +1141,8 @@ final class SlideshowView: NSView {
         let p = convert(window.mouseLocationOutsideOfEventStream, from: nil)
         let creditRect = credit.convert(credit.stack.frame, to: self).insetBy(dx: -20, dy: -20)
         return creditRect.contains(p) || chrome.frame.insetBy(dx: -20, dy: -20).contains(p)
+            || prevButton.frame.insetBy(dx: -20, dy: -20).contains(p)
+            || nextButton.frame.insetBy(dx: -20, dy: -20).contains(p)
     }
 
     // MARK: Clock
@@ -1396,13 +1448,37 @@ final class SlideshowView: NSView {
         tracking = t
     }
 
-    override func mouseMoved(with event: NSEvent) { activateControls() }
+    override func mouseMoved(with event: NSEvent) {
+        // Just after a click hid the controls, the small wobble of the
+        // mouse shouldn't bring them back; a real move does.
+        if let p = hiddenByClickAt {
+            let q = event.locationInWindow
+            if hypot(q.x - p.x, q.y - p.y) < 40 * s { return }
+            hiddenByClickAt = nil
+        }
+        activateControls()
+    }
 
-    // Only Esc ends the slideshow. Clicks and other keys just show the controls.
+    // Only Esc ends the slideshow. A click on the photo (not on a control)
+    // shows the controls, or fades them away if they're up.
     override func mouseDown(with event: NSEvent) {
         if settingsPanel != nil { toggleSettings(); return }
+        singleClickWork?.cancel()
         if event.clickCount == 2 { favoriteByDoubleClick(); return }
-        activateControls()
+        guard controlsActive else {
+            hiddenByClickAt = nil
+            activateControls()
+            return
+        }
+        // Wait a moment in case this is the first click of a double-click.
+        let at = event.locationInWindow
+        let w = DispatchWorkItem { [weak self] in
+            guard let self, self.controlsActive else { return }
+            self.hiddenByClickAt = at
+            self.deactivateControls(force: true, duration: 0.7)
+        }
+        singleClickWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: w)
     }
 
     private enum Key { static let esc: UInt16 = 53, left: UInt16 = 123, right: UInt16 = 124, space: UInt16 = 49 }
