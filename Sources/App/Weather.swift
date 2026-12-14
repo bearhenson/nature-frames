@@ -1,7 +1,7 @@
 // Weather in the corner: the temperature and sky now at a place the viewer
 // typed in Settings, from Open-Meteo (open-meteo.com): free, no key, no
 // account, and nothing to do with Unsplash's hourly limit. At most one
-// request every 30 minutes, kept between launches, and none while the
+// request every 15 minutes (as often as Open-Meteo updates), kept between launches, and none while the
 // slideshow sleeps. Weather data by Open-Meteo.com (CC BY 4.0).
 
 import AppKit
@@ -25,7 +25,7 @@ final class Weather {
     }
 
     private let d = UserDefaults.standard
-    private let refreshEvery: TimeInterval = 30 * 60
+    private let refreshEvery: TimeInterval = 15 * 60
     private var timer: Timer?
     private var fetching = false
     private(set) var now: Now?
