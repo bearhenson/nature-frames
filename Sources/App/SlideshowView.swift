@@ -1250,8 +1250,11 @@ final class SlideshowView: NSView {
     /// "☁️ 48° Drizzle", with the place in a tooltip; hidden when the weather
     /// is off, not known yet, or the slideshow sleeps.
     private func updateWeather() {
-        guard let now = Weather.shared.current, !Bedtime.shared.asleep else { return weatherRow.isHidden = true }
-        let (symbol, words) = Weather.describe(now.code, isDay: now.isDay)
+        let style = Settings.shared.weather
+        guard style != .off, let now = Weather.shared.current, !Bedtime.shared.asleep else { return weatherRow.isHidden = true }
+        var (symbol, words) = Weather.describe(now.code, isDay: now.isDay)
+        weatherRow.setAccessibilityLabel("Weather in \(now.place): \(Weather.temperature(now.celsius)), \(words)")
+        if style == .temperature { words = "" }
         weatherIcon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: words)?
             .withSymbolConfiguration(.init(pointSize: 22 * s, weight: .regular))
         let text = NSMutableAttributedString(attributedString:
@@ -1261,7 +1264,6 @@ final class SlideshowView: NSView {
         }
         weatherLabel.attributedStringValue = text
         weatherRow.toolTip = "Weather now in \(now.place), from Open-Meteo.com"
-        weatherRow.setAccessibilityLabel("Weather in \(now.place): \(Weather.temperature(now.celsius)), \(words)")
         weatherRow.isHidden = false
     }
 

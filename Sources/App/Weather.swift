@@ -74,7 +74,7 @@ final class Weather {
 
     /// Asks Open-Meteo for the weather now, unless the last answer is recent.
     func refresh() {
-        guard let place, !fetching, !Bedtime.shared.asleep else { return }
+        guard let place, Settings.shared.weather != .off, !fetching, !Bedtime.shared.asleep else { return }
         if let c = current, Date().timeIntervalSince(c.fetched) < refreshEvery { return }
         var u = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
         u.queryItems = [

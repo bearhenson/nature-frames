@@ -31,7 +31,9 @@ final class SettingsPanel: NSVisualEffectView {
     private let clockControl: NSSegmentedControl
     private let weatherField = NSTextField()
     private let weatherNote = NSTextField(labelWithString: "")
-    private let weatherOff = NSButton(title: "Turn off", target: nil, action: nil)
+    private let weatherControl = NSSegmentedControl(labels: WeatherStyle.allCases.map(\.title),
+                                                   trackingMode: .selectOne, target: nil, action: nil)
+    private var weatherPlaceRow = NSStackView()
     private let sleepCheck = NSButton(checkboxWithTitle: "Black screen from", target: nil, action: nil)
     private let sleepFromPicker = NSDatePicker()
     private let sleepUntilPicker = NSDatePicker()
@@ -272,6 +274,13 @@ final class SettingsPanel: NSVisualEffectView {
 
         // Weather
         stack.addArrangedSubview(header("Weather", "above the clock · free from Open-Meteo.com, no key or account"))
+        weatherControl.selectedSegment = WeatherStyle.allCases.firstIndex(of: Settings.shared.weather) ?? 0
+        weatherControl.target = self
+        weatherControl.action = #selector(weatherChanged)
+        weatherControl.segmentDistribution = .fillEqually
+        weatherControl.widthAnchor.constraint(equalToConstant: 420 * s).isActive = true
+        stack.addArrangedSubview(weatherControl)
+        stack.setCustomSpacing(10 * s, after: weatherControl)
         weatherField.placeholderString = "Your town or city, such as Portland, Oregon"
         weatherField.font = .systemFont(ofSize: 12.5 * s)
         weatherField.target = self
@@ -279,20 +288,18 @@ final class SettingsPanel: NSVisualEffectView {
         weatherField.widthAnchor.constraint(equalToConstant: 280 * s).isActive = true
         let showWeather = NSButton(title: "Show", target: self, action: #selector(setWeatherPlace))
         showWeather.bezelStyle = .rounded
-        weatherOff.target = self
-        weatherOff.action = #selector(turnWeatherOff)
-        weatherOff.bezelStyle = .rounded
         weatherNote.font = .systemFont(ofSize: 11.5 * s)
         weatherNote.textColor = .secondaryLabelColor
         weatherNote.lineBreakMode = .byTruncatingTail
         weatherNote.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        updateWeatherNote()
-        let weatherRow = NSStackView(views: [weatherField, showWeather, weatherOff, weatherNote])
+        let weatherRow = NSStackView(views: [weatherField, showWeather, weatherNote])
         weatherRow.spacing = 8 * s
         weatherRow.alignment = .centerY
         weatherRow.widthAnchor.constraint(lessThanOrEqualToConstant: 600 * s).isActive = true
+        weatherPlaceRow = weatherRow
         stack.addArrangedSubview(weatherRow)
         stack.setCustomSpacing(20 * s, after: weatherRow)
+        updateWeatherNote()
 
         // Sleep overnight
         stack.addArrangedSubview(header("Sleep overnight", "no photos load; they come back by themselves"))
@@ -534,9 +541,11 @@ final class SettingsPanel: NSVisualEffectView {
 
     private func updateWeatherNote() {
         let place = Weather.shared.place
-        weatherNote.stringValue = place.map { "Showing \($0.name)" } ?? "Off"
+        weatherNote.stringValue = place.map { "Weather for \($0.name)" } ?? "Type a town or city first"
         weatherNote.toolTip = place?.name
-        weatherOff.isHidden = place == nil
+        weatherPlaceRow.isHidden = Settings.shared.weather == .off
+        // Picked Temperature with no place yet: ask for one.
+        if Settings.shared.weather != .off && place == nil { window?.makeFirstResponder(weatherField) }
     }
 
     /// Looks up the place typed and shows its weather in the corner.
@@ -552,12 +561,19 @@ final class SettingsPanel: NSVisualEffectView {
             }
             self.weatherField.stringValue = ""
             Weather.shared.place = place
+            if Settings.shared.weather == .off {
+                Settings.shared.weather = .temperatureAndSky
+                self.weatherControl.selectedSegment = WeatherStyle.allCases.firstIndex(of: .temperatureAndSky) ?? 2
+            }
             self.updateWeatherNote()
         }
     }
 
-    @objc private func turnWeatherOff() {
-        Weather.shared.place = nil
+    @objc private func weatherChanged() {
+        let i = weatherControl.selectedSegment
+        guard WeatherStyle.allCases.indices.contains(i) else { return }
+        Settings.shared.weather = WeatherStyle.allCases[i]
+        Weather.shared.refresh()
         updateWeatherNote()
     }
 

@@ -46,6 +46,20 @@ enum ClockStyle: String, CaseIterable {
     }
 }
 
+/// Optional weather above the clock (Settings › Weather), for the place
+/// typed in Settings.
+enum WeatherStyle: String, CaseIterable {
+    case off, temperature, temperatureAndSky
+
+    var title: String {
+        switch self {
+        case .off: return "Off"
+        case .temperature: return "Temperature"
+        case .temperatureAndSky: return "Temperature and sky"
+        }
+    }
+}
+
 final class Settings {
     static let shared = Settings()
     static let changed = Notification.Name("NatureFramesSettingsChanged")
@@ -152,6 +166,12 @@ final class Settings {
     var filter: PhotoFilter {
         get { PhotoFilter(rawValue: d.string(forKey: "Filter") ?? "") ?? .original }
         set { d.set(newValue.rawValue, forKey: "Filter"); post(Self.filterChanged) }
+    }
+
+    /// Shown or not, and how much. The place is kept when it's Off.
+    var weather: WeatherStyle {
+        get { WeatherStyle(rawValue: d.string(forKey: "Weather") ?? "") ?? .off }
+        set { d.set(newValue.rawValue, forKey: "Weather"); NotificationCenter.default.post(name: Weather.changed, object: nil) }
     }
 
     var clock: ClockStyle {
