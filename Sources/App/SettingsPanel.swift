@@ -456,7 +456,7 @@ final class SettingsPanel: NSVisualEffectView {
         let searches = Settings.shared.searches.map {
             Topic(id: Settings.searchPrefix + $0, slug: Settings.searchPrefix + $0, title: "🔍 " + $0)
         }
-        let hidden = Set(Settings.shared.hiddenTopics)
+        let hidden = Set(Settings.shared.hiddenTopics).subtracting([NASA.slug])  // always offered
         let shownTopics = topics.filter { !hidden.contains($0.slug) }.sorted(by: { $0.title < $1.title })
         for t in [favorites] + searches + shownTopics {
             if editingTopics {
@@ -487,7 +487,7 @@ final class SettingsPanel: NSVisualEffectView {
         topicsBox.addArrangedSubview(grid)
         if editingTopics {
             let removedCount = topics.filter { hidden.contains($0.slug) }.count
-            let note = NSTextField(labelWithString: "Click ⊖ to remove a category. Your own searches can be added again below.")
+            let note = NSTextField(labelWithString: "Click ⊖ to remove a category (Favorites and NASA's own pictures stay). Your own searches can be added again below.")
             note.font = .systemFont(ofSize: 11.5 * s)
             note.textColor = .secondaryLabelColor
             let restore = NSButton(title: "Bring back \(removedCount) removed", target: self, action: #selector(restoreTopics))
@@ -508,7 +508,7 @@ final class SettingsPanel: NSVisualEffectView {
         label.font = .systemFont(ofSize: 12.5 * s)
         label.lineBreakMode = .byTruncatingTail
         let cell: NSStackView
-        if t.slug == Favorites.slug {
+        if t.slug == Favorites.slug || t.slug == NASA.slug {   // these two stay
             label.textColor = .tertiaryLabelColor
             let spacer = NSView()
             spacer.widthAnchor.constraint(equalToConstant: 16 * s).isActive = true
@@ -540,7 +540,7 @@ final class SettingsPanel: NSVisualEffectView {
     /// Removes a category from the list (and from the chosen ones). Saved,
     /// so it stays removed next time.
     @objc private func removeTopic(_ sender: NSButton) {
-        guard let slug = sender.identifier?.rawValue else { return }
+        guard let slug = sender.identifier?.rawValue, slug != NASA.slug else { return }
         if let words = TopicStore.searchWords(slug) {
             Settings.shared.searches.removeAll { $0 == words }
         } else if !Settings.shared.hiddenTopics.contains(slug) {

@@ -88,7 +88,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - **Start automatically**: how long the Mac must be idle before the slideshow starts, from 1 minute to 1 hour, or **Never**. It applies right away, with no restart.
 - **Play for**: how long the slideshow plays before the Mac's screen saver (or display sleep) takes over, from 5 minutes to 4 hours, or **Until I press Esc**. It counts from when the slideshow started and applies right away.
 - **Menu-bar button**: tick or untick the Nature Frames button in the menu bar. It appears or goes within a few seconds.
-- **Categories**: **♥ Favorites** (see [Favorites](#favorites-)), and any mix of Unsplash topics, such as Nature, Animals, Travel and Textures, plus **NASA**: NASA's own imagery, straight from NASA (see [NASA](#nasa)). Photos from all the chosen categories are mixed together from the first photo on, each category taking its turn in a shuffled order. The slideshow switches as soon as you tick a box. With none checked, any photo can show.
+- **Categories**: **♥ Favorites** (see [Favorites](#favorites-)), and any mix of Unsplash topics, such as Nature, Animals, Travel and Textures, plus two NASA boxes: **NASA (NASA sites)**, NASA's own imagery straight from NASA (see [NASA](#nasa)), and **NASA (Unsplash)**, the photos NASA posts on its Unsplash account (astronauts, planets, rocket launches). **Edit list** can remove any category except ♥ Favorites and NASA (NASA sites). Photos from all the chosen categories are mixed together from the first photo on, each category taking its turn in a shuffled order. The slideshow switches as soon as you tick a box. With none checked, any photo can show.
 - **Your own categories**: type any word under the categories, such as *lighthouses* or *foxes*, and press **Add**. It's ticked straight away and mixes in like any other category, searched on Unsplash with the same one request per 30 photos. The last 8 you added stay in the list (with a 🔍) to tick or untick later.
 - **Fewer categories to choose from**: click **Edit list** beside Categories, then the red ⊖ next to any category you never use. It leaves the list (and stops showing, if it was ticked), and stays gone the next time you open Settings. **Bring back … removed** puts the Unsplash categories back; your own searches can be added again by typing them. ♥ Favorites always stays. Click **Done editing** to tick boxes again.
 - **Export ♥ Favorites / Import ♥ Favorites…**: move your Favorites to the website or another Mac. See [Favorites](#favorites-).
@@ -104,7 +104,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 ---
 
 ## NASA
-The **NASA** category shows NASA's own pictures, fetched from NASA rather than Unsplash, so it never uses Unsplash's hourly requests:
+The **NASA (NASA sites)** category shows NASA's own pictures, fetched from NASA rather than Unsplash, so it never uses Unsplash's hourly requests:
 - **Astronomy Picture of the Day**: a random mix from APOD's 30-year archive (pictures only; its videos are skipped), in full resolution.
 - **The whole Earth today**: the latest photos from the EPIC camera on the DSCOVR spacecraft, a million miles out, shown whole on black so the planet isn't cropped.
 - **NASA's image library**: Hubble, Webb, Mars rovers, Jupiter, Saturn, the Sun and more.

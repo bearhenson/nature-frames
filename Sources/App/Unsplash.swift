@@ -260,7 +260,11 @@ final class Unsplash {
                  URLQueryItem(name: "orientation", value: "landscape"),
                  URLQueryItem(name: "content_filter", value: "high")]
         if let slug {
-            q.append(URLQueryItem(name: "query", value: TopicStore.shared.searchTerm(for: slug)))
+            if let user = TopicStore.accounts[slug] {
+                q.append(URLQueryItem(name: "username", value: user))   // NASA's own Unsplash photos
+            } else {
+                q.append(URLQueryItem(name: "query", value: TopicStore.shared.searchTerm(for: slug)))
+            }
         }
         get("/photos/random", q) { r in
             done(r.map { json in
@@ -354,9 +358,16 @@ final class TopicStore {
         Topic(id: "aeu6rL-j6ew", slug: "business-work", title: "Business & Work"),
         Topic(id: "R_Fyn-Gwtlw", slug: "interiors", title: "Interiors"),
         Topic(id: "BJJMtteDJA4", slug: "current-events", title: "Current Events"),
-        // NASA's own imagery, from NASA's APIs rather than Unsplash (see NASA).
-        Topic(id: "account-nasa", slug: NASA.slug, title: "NASA"),
+        // NASA's own imagery, from NASA's APIs rather than Unsplash (see NASA);
+        // it can't be removed from the list.
+        Topic(id: "account-nasa", slug: NASA.slug, title: "NASA (NASA sites)"),
+        // NASA's account on Unsplash.
+        Topic(id: "account-nasa-unsplash", slug: "nasa-unsplash", title: "NASA (Unsplash)"),
     ]
+
+    /// Categories that are an Unsplash account's own photos rather than a
+    /// topic: category slug -> Unsplash username.
+    static let accounts: [String: String] = ["nasa-unsplash": "nasa"]
 
     /// Where "More … photos" links go: the topic page, or NASA's library.
     func pageURL(for slug: String) -> String {
@@ -365,12 +376,14 @@ final class TopicStore {
             return "https://unsplash.com/s/photos/\(q.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? q)"
         }
         if slug == NASA.slug { return NASA.moreURL }
+        if let user = Self.accounts[slug] { return "https://unsplash.com/@\(user)" }
         return "https://unsplash.com/t/\(slug)"
     }
 
     /// "More nature photos", "More NASA images"
     func moreTitle(for slug: String) -> String {
         if slug == NASA.slug { return "More NASA images" }
+        if Self.accounts[slug] != nil { return "More NASA photos" }
         let t = title(for: slug) ?? slug
         return "More \(t.lowercased()) photos"
     }
@@ -378,7 +391,9 @@ final class TopicStore {
     /// Featured photo topics (illustration topics left out) plus the extras.
     private static func merge(_ featured: [Topic]) -> [Topic] {
         var out: [Topic] = []
-        for t in featured + extras where !t.slug.contains("illustration") && !out.contains(where: { $0.slug == t.slug }) {
+        // The extras' own names win over older saved copies of them.
+        let mine = Set(extras.map(\.slug))
+        for t in featured.filter({ !mine.contains($0.slug) }) + extras where !t.slug.contains("illustration") && !out.contains(where: { $0.slug == t.slug }) {
             out.append(t)
         }
         return out

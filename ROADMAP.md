@@ -22,7 +22,7 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] "Play for" in Settings: how long before the Mac's screen saver takes over
 - [x] Time on each photo in steps from 10 seconds to 30 minutes
 - [x] Save button: the full-size photo plus a Markdown note of credits and links, in Downloads › Nature Frames
-- [x] NASA category: NASA's own imagery from NASA's APIs (Astronomy Picture of the Day, EPIC's whole Earth, the NASA Image Library); it was NASA's Unsplash account before
+- [x] Two NASA categories: NASA (NASA sites), NASA's own imagery from NASA's APIs (Astronomy Picture of the Day, EPIC's whole Earth, the NASA Image Library), which can't be removed from the list; and NASA (Unsplash), NASA's Unsplash account
 - [x] Best-guess location (Claude Haiku) on request when a photo has none, clearly marked as a guess
 - [x] Smarter guesses: weigh the photographer's home, description, tags and related photos with the image, and show a confidence level
 - [x] Your own categories: any word, searched on Unsplash
