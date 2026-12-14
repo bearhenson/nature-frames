@@ -139,7 +139,8 @@ final class Favorites {
         if (j["source"] as? String) == "nasa" {
             // NASA's own images: where they came from, for the credit.
             p["source"] = "nasa"
-            for (from, to) in [("nasa_kind", "kind"), ("nasa_source", "via"), ("nasa_fit", "fit")] {
+            for (from, to) in [("nasa_kind", "kind"), ("nasa_source", "via"), ("nasa_fit", "fit"),
+                               ("nasa_about", "about"), ("nasa_wiki", "wiki")] {
                 if let v = j[from] { p[to] = v }
             }
             if let f = urls["fallback"] as? String { p["fallback"] = f }
@@ -208,6 +209,8 @@ final class Favorites {
         if let k = p["kind"] as? String { j["nasa_kind"] = k }
         if let v = p["via"] as? String { j["nasa_source"] = v }
         if p["fit"] as? Bool == true { j["nasa_fit"] = true }
+        if let a = p["about"] as? String, !a.isEmpty { j["nasa_about"] = String(a.prefix(400)) }
+        if let w = p["wiki"] as? String, !w.isEmpty { j["nasa_wiki"] = String(w.prefix(100)) }
         return j
     }
 

@@ -87,7 +87,8 @@ final class NASA {
     private static func details(id: String, kind: String, title: String, description: String?,
                                 image: String, fallback: String?, full: String?, page: String,
                                 credit: String, creditKey: String, creditURL: String,
-                                source: String, fit: Bool = false) -> [String: Any] {
+                                source: String, about: String? = nil, wiki: String,
+                                fit: Bool = false) -> [String: Any] {
         var urls: [String: Any] = ["raw": image, "full": full ?? image]
         if let fallback { urls["fallback"] = fallback }
         var j: [String: Any] = [
@@ -99,8 +100,67 @@ final class NASA {
             "nasa_source": source,
         ]
         if let description, !description.isEmpty { j["description"] = description }
+        if let summary = about ?? summary(description) { j["nasa_about"] = summary }
+        j["nasa_wiki"] = wiki
         if fit { j["nasa_fit"] = true }
         return j
+    }
+
+    /// A sentence or two from NASA's description, to say what the picture
+    /// shows: tags and credit lines dropped, at most about 280 characters.
+    static func summary(_ text: String?) -> String? {
+        guard var t = text else { return nil }
+        t = t.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
+        for (entity, char) in [("&quot;", "\""), ("&#39;", "'"), ("&apos;", "'"), ("&lt;", "<"),
+                               ("&gt;", ">"), ("&nbsp;", " "), ("&amp;", "&")] {
+            t = t.replacingOccurrences(of: entity, with: char)
+        }
+        t = t
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+        let ends = try! NSRegularExpression(pattern: "(?<=[.!?])\\s+(?=[A-Z\"“(])")
+        var sentences: [String] = []
+        var start = t.startIndex
+        for m in ends.matches(in: t, range: NSRange(t.startIndex..., in: t)) {
+            let r = Range(m.range, in: t)!
+            sentences.append(String(t[start..<r.lowerBound])); start = r.upperBound
+        }
+        sentences.append(String(t[start...]))
+        var out = ""
+        for s in sentences {
+            let low = s.lowercased()
+            if low.hasPrefix("credit") || low.hasPrefix("image credit") || low.hasPrefix("photo credit")
+                || low.hasPrefix("image:") || low.hasPrefix("folder lists") || low.contains("http") || s.count < 12 { continue }
+            if !out.isEmpty && out.count + s.count > 280 { break }
+            out += (out.isEmpty ? "" : " ") + s
+            if out.count >= 120 { break }
+        }
+        if out.count > 300 { out = String(out.prefix(280)).replacingOccurrences(of: "\\s+\\S*$", with: "", options: .regularExpression) + "…" }
+        return out.isEmpty ? nil : out
+    }
+
+    /// Library pictures of press events rather than of space.
+    private static func isEvent(_ description: String?) -> Bool {
+        guard let d = description?.lowercased() else { return false }
+        return ["press conference", "news conference", "briefing", "ceremony", "panel discussion"]
+            .contains { d.contains($0) }
+    }
+
+    /// Generic library keywords: instruments and agencies, not what's in the picture.
+    private static let genericKeywords: Set<String> = [
+        "nasa", "jpl", "esa", "stsci", "gsfc", "goddard", "hubble", "hubble space telescope",
+        "webb", "jwst", "james webb space telescope", "space", "astronomy", "image", "photo",
+        "nasa goddard", "nasa marshall", "science", "planetary science",
+    ]
+
+    /// What to look up on Wikipedia for a library image: a keyword the title
+    /// names ("Saturn" for "Saturnian Hexagon Collage"), else the first
+    /// specific keyword, else the title.
+    private static func wikiTerm(title: String, keywords: [String]) -> String {
+        let specific = keywords.map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && $0.count < 60 && !genericKeywords.contains($0.lowercased()) }
+        let lower = title.lowercased()
+        return specific.first { lower.contains($0.lowercased()) } ?? specific.first ?? title
     }
 
     private static func slugged(_ s: String) -> String {
@@ -139,7 +199,10 @@ final class NASA {
                         image: hd ?? small, fallback: hd == nil ? nil : small, full: hd,
                         page: page, credit: who, creditKey: "apod-" + Self.slugged(who),
                         creditURL: "https://apod.nasa.gov/apod/archivepix.html",
-                        source: "Astronomy Picture of the Day"))
+                        source: "NASA Astronomy Picture of the Day",
+                        // "M31: The Andromeda Galaxy" -> "M31"; others whole.
+                        wiki: title.split(separator: ":").first.map(String.init)
+                            .flatMap { $0.count <= 20 && title.contains(":") ? $0 : nil } ?? title))
                 }
             })
         }
@@ -176,14 +239,17 @@ final class NASA {
                           // Headquarters' photos are mostly events and people, and
                           // untitled ones (the title is just the ID) are snapshots.
                           (d["center"] as? String) != "HQ",
-                          title.trimmingCharacters(in: .whitespaces) != id else { return nil }
+                          title.trimmingCharacters(in: .whitespaces) != id,
+                          !Self.isEvent(d["description"] as? String) else { return nil }
                     // Asset files are named <id>~orig.jpg, ~large.jpg, ~medium.jpg…
                     // Not every image has a "large" one, so the original comes
                     // first and "large" is the fallback.
                     let base = String(href[..<tilde])
-                    let who = [d["photographer"], d["secondary_creator"]].compactMap { $0 as? String }
+                    var who = [d["photographer"], d["secondary_creator"]].compactMap { $0 as? String }
                         .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
                         ?? (d["center"] as? String).map { "NASA \($0)" } ?? "NASA"
+                    // NASA asks for "NASA/Name" when a person took it.
+                    if !who.uppercased().contains("NASA") { who = "NASA/" + who }
                     let safe = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id
                     return UPhoto(Self.details(
                         id: "nasa-lib-\(id)", kind: "library", title: title,
@@ -191,7 +257,8 @@ final class NASA {
                         image: base + "~orig.jpg", fallback: base + "~large.jpg", full: base + "~orig.jpg",
                         page: "https://images.nasa.gov/details/\(safe)",
                         credit: who, creditKey: "lib-" + Self.slugged(who),
-                        creditURL: Self.moreURL, source: "NASA Image Library"))
+                        creditURL: Self.moreURL, source: "NASA Image Library",
+                        wiki: Self.wikiTerm(title: title, keywords: d["keywords"] as? [String] ?? [])))
                 }.prefix(14).map { $0 }
             })
         }
@@ -220,10 +287,23 @@ final class NASA {
                         page: "https://epic.gsfc.nasa.gov/?date=\(day)",
                         credit: "NASA EPIC Team", creditKey: "epic",
                         creditURL: "https://epic.gsfc.nasa.gov/",
-                        source: "EPIC camera on DSCOVR", fit: true))
+                        source: "NASA EPIC camera on DSCOVR",
+                        about: Self.epicAbout(e["centroid_coordinates"] as? [String: Any]),
+                        wiki: "Deep Space Climate Observatory", fit: true))
                 }
             })
         }
+    }
+
+    /// What the EPIC picture shows, and where the middle of it is.
+    static func epicAbout(_ c: [String: Any]?) -> String {
+        var s = "The sunlit side of Earth, photographed by NASA's EPIC camera on the DSCOVR spacecraft, "
+            + "which sits a million miles (1.5 million km) away, between Earth and the Sun."
+        if let lat = c?["lat"] as? Double, let lon = c?["lon"] as? Double {
+            s += String(format: " The middle of the picture is over %.0f°%@, %.0f°%@.",
+                        abs(lat), lat >= 0 ? "N" : "S", abs(lon), lon >= 0 ? "E" : "W")
+        }
+        return s
     }
 
     private static func epicDate(_ s: String) -> String? {
@@ -289,6 +369,21 @@ extension UPhoto {
         guard isNASA else { return "Photo by \(photographer) on Unsplash" }
         let source = (json["nasa_source"] as? String) ?? "NASA"
         return "Image: \(photographer) · \(source)"
+    }
+
+    /// A sentence or two on what the picture shows (NASA only).
+    var aboutText: String? {
+        guard isNASA else { return nil }
+        return (json["nasa_about"] as? String) ?? NASA.summary(json["description"] as? String)
+    }
+
+    /// Wikipedia's search for what the picture shows (NASA only); it goes
+    /// straight to the article when the name matches one.
+    var wikipediaURL: URL? {
+        guard isNASA else { return nil }
+        var c = URLComponents(string: "https://en.wikipedia.org/wiki/Special:Search")!
+        c.queryItems = [URLQueryItem(name: "search", value: (json["nasa_wiki"] as? String) ?? title)]
+        return c.url
     }
 
     /// The smaller copy to try when the main image can't be had (NASA only).

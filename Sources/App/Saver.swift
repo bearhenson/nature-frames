@@ -71,6 +71,9 @@ enum Saver {
             "Image: \(text(photo.photographer)) · [\(source)](\(photo.profileURL))", "",
             "- **This image at NASA:** [\(title)](\(photo.pageURL))",
         ]
+        if let wiki = photo.wikipediaURL {
+            lines.append("- **Learn more:** [Wikipedia](\(wiki.absoluteString))")
+        }
         if let about = photo.json["description"] as? String, !about.isEmpty {
             lines += ["", about.trimmingCharacters(in: .whitespacesAndNewlines), ""]
         }

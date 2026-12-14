@@ -301,6 +301,19 @@ final class CreditView: NSView {
         stack.addArrangedSubview(byline)
         stack.setCustomSpacing(10 * s, after: kicker)
         var lastLine: NSView = byline
+        // NASA: a sentence or two on what the picture shows (deep-space
+        // pictures aren't obvious).
+        if let about = photo.aboutText {
+            let l = NSTextField(wrappingLabelWithString: "")
+            l.attributedStringValue = Style.text(about, font: .systemFont(ofSize: 15 * s, weight: .regular), alpha: 0.85)
+            l.maximumNumberOfLines = 3
+            l.lineBreakMode = .byTruncatingTail
+            l.preferredMaxLayoutWidth = 680 * s
+            l.isSelectable = false
+            stack.addArrangedSubview(l)
+            stack.setCustomSpacing(8 * s, after: byline)
+            lastLine = l
+        }
 
         // Where it was taken, opening Google Maps (shown with the credit).
         // With no location given: the viewer can ask for a best guess
@@ -425,6 +438,7 @@ final class CreditView: NSView {
             ("This photo & related images", Unsplash.withUTM(photo.pageURL)),
         ]
         if photo.isNASA {
+            if let wiki = photo.wikipediaURL { links.append(("Learn more on Wikipedia", wiki)) }
             if topicSlug == NASA.slug, photo.profileURL != NASA.moreURL {
                 links.append((TopicStore.shared.moreTitle(for: NASA.slug), URL(string: NASA.moreURL)))
             }
