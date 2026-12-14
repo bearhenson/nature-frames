@@ -38,6 +38,10 @@ final class SettingsPanel: NSVisualEffectView {
     private let sleepCheck = NSButton(checkboxWithTitle: "Black screen from", target: nil, action: nil)
     private let sleepFromPicker = NSDatePicker()
     private let sleepUntilPicker = NSDatePicker()
+    private let zenCheck = NSButton(checkboxWithTitle: "Zen mode", target: nil, action: nil)
+    private let zenSoundPopup = NSPopUpButton()
+    private let zenVolume = NSSlider()
+    private var zenSoundRow = NSStackView()
     private let keyField = NSSecureTextField()
     private let keyStatus = NSTextField(labelWithString: "")
     private var applyTopicsWork: DispatchWorkItem?
@@ -109,6 +113,56 @@ final class SettingsPanel: NSVisualEffectView {
         title.textColor = .white
         stack.addArrangedSubview(title)
         stack.setCustomSpacing(18 * s, after: title)
+
+        // Zen mode
+        zenCheck.target = self
+        zenCheck.action = #selector(zenChanged)
+        zenCheck.state = Settings.shared.zenMode ? .on : .off
+        zenCheck.font = .systemFont(ofSize: 13 * s, weight: .semibold)
+        zenCheck.toolTip = "Photos of calm water, forests, meadows and wide views, chosen because research finds "
+            + "them the most restful. Each stays at least 30 seconds, with a slow cross-fade. "
+            + "Uses its own categories instead of the ones below."
+        let zenNote = NSTextField(labelWithString: "calming water, greenery and wide views, slower, with soothing sound")
+        zenNote.font = .systemFont(ofSize: 11.5 * s)
+        zenNote.textColor = .secondaryLabelColor
+        zenSoundPopup.addItems(withTitles: ZenSound.allCases.map(\.title))
+        zenSoundPopup.selectItem(at: ZenSound.allCases.firstIndex(of: Settings.shared.zenSound) ?? 1)
+        zenSoundPopup.font = .systemFont(ofSize: 12.5 * s)
+        zenSoundPopup.controlSize = .small
+        zenSoundPopup.target = self
+        zenSoundPopup.action = #selector(zenSoundChanged)
+        zenSoundPopup.toolTip = "Made on your Mac as it plays: no recordings or music, nothing downloaded"
+        zenVolume.minValue = 0.05
+        zenVolume.maxValue = 1
+        zenVolume.doubleValue = Settings.shared.zenVolume
+        zenVolume.controlSize = .small
+        zenVolume.isContinuous = true
+        zenVolume.target = self
+        zenVolume.action = #selector(zenVolumeChanged)
+        zenVolume.toolTip = "Volume"
+        zenVolume.widthAnchor.constraint(equalToConstant: 110 * s).isActive = true
+        let quiet = NSTextField(labelWithString: "🔈"), loud = NSTextField(labelWithString: "🔊")
+        for l in [quiet, loud] { l.font = .systemFont(ofSize: 11 * s) }
+        let soundLabel = NSTextField(labelWithString: "Sound")
+        soundLabel.font = .systemFont(ofSize: 12.5 * s)
+        zenSoundRow = NSStackView(views: [soundLabel, zenSoundPopup, quiet, zenVolume, loud])
+        zenSoundRow.spacing = 6 * s
+        zenSoundRow.alignment = .centerY
+        zenSoundRow.edgeInsets = NSEdgeInsets(top: 0, left: 22 * s, bottom: 0, right: 0)
+        zenCheck.setContentCompressionResistancePriority(.required, for: .horizontal)
+        zenNote.lineBreakMode = .byTruncatingTail
+        zenNote.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let zenRow = NSStackView(views: [zenCheck, zenNote])
+        zenRow.spacing = 8 * s
+        zenRow.alignment = .firstBaseline
+        zenRow.widthAnchor.constraint(lessThanOrEqualToConstant: 600 * s).isActive = true
+        let zenBox = NSStackView(views: [zenRow, zenSoundRow])
+        zenBox.orientation = .vertical
+        zenBox.alignment = .leading
+        zenBox.spacing = 8 * s
+        stack.addArrangedSubview(zenBox)
+        stack.setCustomSpacing(20 * s, after: zenBox)
+        updateZen()
 
         // Duration
         stack.addArrangedSubview(header("Time on each photo"))
@@ -512,13 +566,37 @@ final class SettingsPanel: NSVisualEffectView {
     }
 
     private func updateDurationLabel() {
-        durationValue.stringValue = Settings.durationTitle(durationStepValue)
+        let v = durationStepValue
+        durationValue.stringValue = Settings.shared.zenMode && v < Zen.minimumSeconds
+            ? "30 seconds · Zen" : Settings.durationTitle(v)
     }
 
     private func updateKeyStatus() {
         var text = Unsplash.shared.keySource
         if let n = Unsplash.shared.remaining { text += " · \(n) API requests left this hour" }
         keyStatus.stringValue = text
+    }
+
+    @objc private func zenChanged() {
+        Settings.shared.zenMode = zenCheck.state == .on
+        updateZen()
+    }
+
+    @objc private func zenSoundChanged() {
+        let i = zenSoundPopup.indexOfSelectedItem
+        if ZenSound.allCases.indices.contains(i) { Settings.shared.zenSound = ZenSound.allCases[i] }
+        updateZen()
+    }
+
+    @objc private func zenVolumeChanged() {
+        Settings.shared.zenVolume = zenVolume.doubleValue
+    }
+
+    /// The sound and volume only while Zen mode is on; the volume only with a sound.
+    private func updateZen() {
+        zenSoundRow.isHidden = !Settings.shared.zenMode
+        zenVolume.isEnabled = Settings.shared.zenSound != .off
+        updateDurationLabel()
     }
 
     @objc private func durationChanged() {

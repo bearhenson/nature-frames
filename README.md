@@ -21,6 +21,14 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - **Sleeps overnight**, if you like (Settings › Sleep overnight, off at first): between the times you choose, such as 10:00 PM to 7:00 AM, the photo fades to black, the controls and clock go away, and no photos load, so no Unsplash requests are used. In the morning a fresh photo fades in by itself. It doesn't start when the Mac is idle during those hours either. Move the mouse to see when it wakes; press **Space** to show photos anyway until the morning, or Esc to exit. The display stays on (black) so the photos can come back; to let the Mac turn the display off overnight instead, choose a **Play for** time rather than "Until I press Esc".
 - **Plays for as long as you choose** (10 minutes at first), then hands over to the Mac's own screen saver, or display sleep if no screen saver is set, and closes when it does. Or keep it playing until you press Esc.
 
+### Zen mode
+- **A calmer slideshow, chosen from the research on what soothes people** (Settings › Zen mode, off at first). Tick it and the slideshow switches straight away to:
+  - **Calming photos**: calm lakes, misty forests, ocean shores, waterfalls, green meadows and mountain valleys. Scenes with water, greenery and wide views are the ones studies find most restful. Photos that are very dark or a loud red or magenta on average are skipped, using the colour Unsplash already sends, so it costs nothing extra. These six take the place of your chosen categories while Zen mode is on (one Unsplash request per 30 photos, as usual).
+  - **A slower pace**: each photo stays at least 30 seconds, always with a slow 4-second cross-fade and a gentler drift.
+  - **Calming sound**, if you like: **Ocean waves** (at first), **Gentle rain** or **Soft tones**, or **No sound**, with a volume slider. The waves roll in about six times a minute, the pace of slow, calming breathing, and the soft tones are a few slow notes over a low drone that swells and fades at that same pace. The sound fades in gently, fades out when the slideshow ends, and stays quiet during the sleep hours.
+- **The sound is made on your Mac as it plays**, so there are no recordings or music to license, and nothing is downloaded or streamed. It plays once however many displays there are.
+- The reasons behind each choice, with sources, are in the pull request that added Zen mode (bearhenson/nature-frames#16).
+
 ### Offline and over the limit
 - **There's always something to see.** Nature Frames keeps a cache of the **last 100 photos it showed**. When Unsplash can't be reached (no internet, Unsplash is down) or the **hourly request limit** has been used up, the slideshow plays photos from this cache instead of a blank screen.
 - Cached photos from your chosen categories play first, and each one keeps its credit, location and links.
@@ -75,6 +83,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - Otherwise the website keeps its own Favorites in each browser.
 
 ### Settings (the ⚙︎ gear, top right)
+- **Zen mode**: tick it for calming photos at a slower pace, then pick a **Sound** and its volume. See [Zen mode](#zen-mode).
 - **Time on each photo**: 10, 15 or 20 seconds, then every 30 seconds up to 5 minutes, every minute up to 10 minutes, and every 5 minutes up to 30 minutes. The slider snaps to each step, and the change applies right away.
 - **Start automatically**: how long the Mac must be idle before the slideshow starts, from 1 minute to 1 hour, or **Never**. It applies right away, with no restart.
 - **Menu-bar button**: tick or untick the Nature Frames button in the menu bar. It appears or goes within a few seconds.

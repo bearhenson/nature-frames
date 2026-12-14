@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // photos even during the sleep hours.
         Bedtime.shared.start(awake: CommandLine.arguments.contains("--now"))
         Weather.shared.start()   // only when a place is set in Settings
+        ZenAudio.shared.update() // the Zen sound, when Zen mode has one
         // One feed for all screens, so each screen shows a different photo.
         let feed = Feed()
 
@@ -112,6 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func open(_ url: URL) {
         guard !closing else { return }
         closing = true
+        ZenAudio.shared.stop(fade: 0.3)
         views.forEach { $0.stop() }
         windows.forEach { $0.orderOut(nil) }
         NSApp.presentationOptions = []
@@ -122,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func close() {
         guard !closing else { return }
         closing = true
+        ZenAudio.shared.stop(fade: 0.4)
         views.forEach { $0.stop() }
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.4
