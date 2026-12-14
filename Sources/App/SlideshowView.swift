@@ -567,7 +567,8 @@ final class SlideshowView: NSView {
         saveButton = PillButton(symbol: "arrow.down.to.line", size: 14 * s,
                                 accessibility: "Save this photo to Downloads")
         heartButton = PillButton(symbol: "heart", size: 14 * s, accessibility: "Add to Favorites")
-        pauseButton = PillButton(symbol: "pause.fill", size: 14 * s, accessibility: "Pause")
+        // In the middle of the screen, like a video player's.
+        pauseButton = PillButton(symbol: "pause.fill", size: 32 * s, accessibility: "Pause")
         notForMeButton = PillButton(symbol: "hand.thumbsdown", size: 14 * s, accessibility: "Not for me")
         prevButton = PillButton(symbol: "chevron.left", size: 17 * s, accessibility: "Previous photo")
         nextButton = PillButton(symbol: "chevron.right", size: 17 * s, accessibility: "Next photo")
@@ -644,7 +645,6 @@ final class SlideshowView: NSView {
         chrome.addArrangedSubview(topRow)
         chrome.addArrangedSubview(saveRow)
         chrome.addArrangedSubview(heartButton)
-        chrome.addArrangedSubview(pauseButton)
         notForMeButton.action = { [weak self] in self?.toggleNotForMe() }
         notForMeButton.toolTip = "Not for me: hide this photo or photographer for good"
         notForMeChoices.spacing = 8 * s
@@ -661,7 +661,7 @@ final class SlideshowView: NSView {
         prevButton.toolTip = "Previous photo (←)"
         nextButton.action = { [weak self] in self?.advance(); self?.activateControls() }
         nextButton.toolTip = "Next photo (→)"
-        for b in [prevButton, nextButton] {
+        for b in [prevButton, nextButton, pauseButton] {
             b.alphaValue = 0
             b.isHidden = true   // no clicks while faded out
             b.translatesAutoresizingMaskIntoConstraints = false
@@ -684,7 +684,11 @@ final class SlideshowView: NSView {
         weatherRow.spacing = 8 * s
         weatherRow.alignment = .centerY
         weatherRow.setAccessibilityRole(.button)
-        weatherRow.action = { Settings.shared.fahrenheit.toggle() }  // every display follows
+        // Opens Apple's Weather app at the Settings town, for the forecast
+        // (the slideshow closes, as for an Unsplash link).
+        weatherRow.action = { [weak self] in
+            if let url = Weather.shared.place.flatMap(Weather.appURL) { self?.onOpen?(url) }
+        }
         corner.setViews([weatherRow, clockLabel], in: .top)
         corner.orientation = .vertical
         corner.alignment = .trailing
@@ -724,6 +728,7 @@ final class SlideshowView: NSView {
         sleepPill.alphaValue = 0
         sleepPill.translatesAutoresizingMaskIntoConstraints = false
         addSubview(sleepPill)
+        addSubview(pauseButton)  // above the (invisible) notes that also sit in the middle
 
         NSLayoutConstraint.activate([
             chrome.topAnchor.constraint(equalTo: topAnchor, constant: 28 * s),
@@ -731,6 +736,8 @@ final class SlideshowView: NSView {
             prevButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             nextButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -32 * s),
             nextButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            pauseButton.centerXAnchor.constraint(equalTo: centerXAnchor),
+            pauseButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             pausedPill.topAnchor.constraint(equalTo: topAnchor, constant: 28 * s),
             pausedPill.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32 * s),
             sleepPill.centerXAnchor.constraint(equalTo: centerXAnchor),
@@ -1154,16 +1161,18 @@ final class SlideshowView: NSView {
     private func setNavButtons(visible: Bool, duration: TimeInterval) {
         let owner = leader ?? self
         let canGoBack = owner.shownIndex > 0
-        if visible { prevButton.isHidden = false; nextButton.isHidden = false }
+        if visible { prevButton.isHidden = false; nextButton.isHidden = false; pauseButton.isHidden = false }
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = duration
             ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             prevButton.animator().alphaValue = visible ? (canGoBack ? 1 : 0.35) : 0
             nextButton.animator().alphaValue = visible ? 1 : 0
+            pauseButton.animator().alphaValue = visible ? 1 : 0
         }, completionHandler: { [weak self] in
             guard let self, !self.controlsActive else { return }
             self.prevButton.isHidden = true
             self.nextButton.isHidden = true
+            self.pauseButton.isHidden = true
         })
     }
 
@@ -1218,6 +1227,7 @@ final class SlideshowView: NSView {
         let creditRect = credit.convert(credit.stack.frame, to: self).insetBy(dx: -20, dy: -20)
         return creditRect.contains(p) || chrome.frame.insetBy(dx: -20, dy: -20).contains(p)
             || prevButton.frame.insetBy(dx: -20, dy: -20).contains(p)
+            || pauseButton.frame.insetBy(dx: -20, dy: -20).contains(p)
             || nextButton.frame.insetBy(dx: -20, dy: -20).contains(p)
     }
 
@@ -1279,7 +1289,7 @@ final class SlideshowView: NSView {
             text.append(Style.text("  " + words, font: .systemFont(ofSize: 15 * s, weight: .medium), alpha: 0.85, kern: 0.3))
         }
         weatherLabel.attributedStringValue = text
-        weatherRow.toolTip = "Weather now in \(now.place), from Open-Meteo.com. Click for °\(Settings.shared.fahrenheit ? "C" : "F")"
+        weatherRow.toolTip = "Weather now in \(now.place), from Open-Meteo.com. Click for the forecast in the Weather app"
         weatherRow.isHidden = false
     }
 
@@ -1375,7 +1385,7 @@ final class SlideshowView: NSView {
         CATransaction.commit()
         driftLength = max(0, driftLength - (CACurrentMediaTime() - driftStarted))
         followers.forEach { $0.pause() }
-        showBadge(symbol: "pause.fill", text: "Paused")
+        if !controlsActive { showBadge(symbol: "pause.fill", text: "Paused") }
         setPausedPill(visible: true)
         updatePauseButton()
     }
@@ -1386,7 +1396,7 @@ final class SlideshowView: NSView {
         paused = false
         startDrift(on: front, from: front.transform, duration: max(driftLength, 1))
         followers.forEach { $0.resume() }
-        showBadge(symbol: "play.fill", text: "Resuming")
+        if !controlsActive { showBadge(symbol: "play.fill", text: "Resuming") }
         setPausedPill(visible: false)
         updatePauseButton()
         scheduleAdvance()
