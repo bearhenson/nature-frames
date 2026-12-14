@@ -22,11 +22,17 @@ final class SettingsPanel: NSVisualEffectView {
     private var playValues: [Double] = []
     private let topicsBox = NSStackView()
     private var topicChecks: [(slug: String, button: NSButton)] = []
+    private let searchField = NSTextField()
+    private let favoritesNote = NSTextField(labelWithString: "")
     private let filterControl: NSSegmentedControl
     private let transitionControl: NSSegmentedControl
+    private let clockControl: NSSegmentedControl
     private let keyField = NSSecureTextField()
     private let keyStatus = NSTextField(labelWithString: "")
     private var applyTopicsWork: DispatchWorkItem?
+    /// Edit list: each category shows a remove button instead of a checkbox.
+    private var editingTopics = false
+    private let editTopicsButton = NSButton(title: "Edit list", target: nil, action: nil)
 
     init(scale: CGFloat, feed: Feed) {
         self.feed = feed
@@ -35,6 +41,8 @@ final class SettingsPanel: NSVisualEffectView {
                                            trackingMode: .selectOne, target: nil, action: nil)
         transitionControl = NSSegmentedControl(labels: PhotoTransition.allCases.map(\.title),
                                                trackingMode: .selectOne, target: nil, action: nil)
+        clockControl = NSSegmentedControl(labels: ClockStyle.allCases.map(\.title),
+                                          trackingMode: .selectOne, target: nil, action: nil)
         super.init(frame: .zero)
         material = .hudWindow
         blendingMode = .withinWindow
@@ -159,7 +167,16 @@ final class SettingsPanel: NSVisualEffectView {
         stack.setCustomSpacing(20 * s, after: timing)
 
         // Categories
-        stack.addArrangedSubview(header("Categories", "Unsplash topics · ♥ Favorites: photos you loved · none checked shows any photo"))
+        editTopicsButton.target = self
+        editTopicsButton.action = #selector(toggleEditTopics)
+        editTopicsButton.bezelStyle = .rounded
+        editTopicsButton.controlSize = .small
+        editTopicsButton.toolTip = "Remove categories you never use, so there are fewer to choose from"
+        let categoriesHead = NSStackView(views: [header("Categories", "Unsplash topics · ♥ Favorites: photos you loved · none checked shows any photo"),
+                                                 editTopicsButton])
+        categoriesHead.spacing = 12 * s
+        categoriesHead.alignment = .centerY
+        stack.addArrangedSubview(categoriesHead)
         topicsBox.orientation = .vertical
         topicsBox.alignment = .leading
         stack.addArrangedSubview(topicsBox)
@@ -168,6 +185,35 @@ final class SettingsPanel: NSVisualEffectView {
         loading.textColor = .secondaryLabelColor
         topicsBox.addArrangedSubview(loading)
         TopicStore.shared.refresh { [weak self] topics in self?.showTopics(topics) }
+
+        // Favorites to and from the website (or another Mac).
+        let exportButton = NSButton(title: "Export ♥ Favorites", target: self, action: #selector(exportFavorites))
+        let importButton = NSButton(title: "Import ♥ Favorites…", target: self, action: #selector(importFavorites))
+        for b in [exportButton, importButton] { b.bezelStyle = .rounded; b.controlSize = .small }
+        exportButton.toolTip = "Saves your Favorites to Downloads › Nature Frames, to import on the website or another Mac"
+        importButton.toolTip = "Adds the Favorites from a file exported by the website or another Mac"
+        favoritesNote.font = .systemFont(ofSize: 11.5 * s)
+        favoritesNote.textColor = .secondaryLabelColor
+        let favRow = NSStackView(views: [exportButton, importButton, favoritesNote])
+        favRow.spacing = 8 * s
+        favRow.alignment = .centerY
+        stack.addArrangedSubview(favRow)
+        stack.setCustomSpacing(20 * s, after: favRow)
+
+        // Your own category: any word, searched on Unsplash like the others.
+        searchField.placeholderString = "Add your own: any word, such as lighthouses or foxes"
+        searchField.font = .systemFont(ofSize: 12.5 * s)
+        searchField.target = self
+        searchField.action = #selector(addSearch)
+        searchField.widthAnchor.constraint(equalToConstant: 380 * s).isActive = true
+        let addButton = NSButton(title: "Add", target: self, action: #selector(addSearch))
+        addButton.bezelStyle = .rounded
+        let searchRow = NSStackView(views: [searchField, addButton])
+        searchRow.spacing = 8 * s
+        stack.addArrangedSubview(searchRow)
+        stack.setCustomSpacing(20 * s, after: searchRow)
+        stack.setCustomSpacing(10 * s, after: topicsBox)
+        stack.setCustomSpacing(8 * s, after: favRow)
 
         // Transition
         stack.addArrangedSubview(header("Transition", "how one photo gives way to the next"))
@@ -187,7 +233,29 @@ final class SettingsPanel: NSVisualEffectView {
         filterControl.segmentDistribution = .fillEqually
         filterControl.widthAnchor.constraint(equalToConstant: 600 * s).isActive = true
         stack.addArrangedSubview(filterControl)
-        stack.setCustomSpacing(22 * s, after: filterControl)
+        stack.setCustomSpacing(20 * s, after: filterControl)
+
+        // Clock
+        stack.addArrangedSubview(header("Clock", "in the bottom-right corner"))
+        clockControl.selectedSegment = ClockStyle.allCases.firstIndex(of: Settings.shared.clock) ?? 0
+        clockControl.target = self
+        clockControl.action = #selector(clockChanged)
+        clockControl.segmentDistribution = .fillEqually
+        clockControl.widthAnchor.constraint(equalToConstant: 360 * s).isActive = true
+        stack.addArrangedSubview(clockControl)
+        stack.setCustomSpacing(22 * s, after: clockControl)
+        // Several displays
+        if NSScreen.screens.count > 1 {
+            stack.addArrangedSubview(header("Several displays", "from the next time the slideshow starts"))
+            let span = NSButton(checkboxWithTitle: "One photo spread across all the displays, as a panorama",
+                                target: self, action: #selector(spanChanged(_:)))
+            span.state = Settings.shared.spanDisplays ? .on : .off
+            span.font = .systemFont(ofSize: 12.5 * s)
+            stack.addArrangedSubview(span)
+            stack.setCustomSpacing(22 * s, after: span)
+        } else {
+            stack.setCustomSpacing(22 * s, after: clockControl)
+        }
 
         // Access key (hidden for now)
         if Self.showKeyField {
@@ -239,8 +307,22 @@ final class SettingsPanel: NSVisualEffectView {
         let n = Favorites.shared.count
         let favorites = Topic(id: Favorites.slug, slug: Favorites.slug,
                               title: n == 0 ? "♥ Favorites (none yet)" : "♥ Favorites (\(n))")
-        for t in [favorites] + topics.sorted(by: { $0.title < $1.title }) {
+        // Then the viewer's own searches, most recent first.
+        let searches = Settings.shared.searches.map {
+            Topic(id: Settings.searchPrefix + $0, slug: Settings.searchPrefix + $0, title: "🔍 " + $0)
+        }
+        let hidden = Set(Settings.shared.hiddenTopics)
+        let shownTopics = topics.filter { !hidden.contains($0.slug) }.sorted(by: { $0.title < $1.title })
+        for t in [favorites] + searches + shownTopics {
+            if editingTopics {
+                row.append(removableCell(t))
+                if row.count == columns { grid.addRow(with: row); row = [] }
+                continue
+            }
             let b = NSButton(checkboxWithTitle: t.title, target: self, action: #selector(topicsChanged))
+            if t.slug.hasPrefix(Settings.searchPrefix) {
+                b.toolTip = "Photos found on Unsplash for “\(t.title.dropFirst(2))”"
+            }
             if t.slug == Favorites.slug {
                 b.toolTip = n == 0 ? "Click ♥ on a photo (or press L) to add it to Favorites"
                                    : "Show the photos you added with ♥"
@@ -258,6 +340,77 @@ final class SettingsPanel: NSVisualEffectView {
             grid.addRow(with: row)
         }
         topicsBox.addArrangedSubview(grid)
+        if editingTopics {
+            let removedCount = topics.filter { hidden.contains($0.slug) }.count
+            let note = NSTextField(labelWithString: "Click ⊖ to remove a category. Your own searches can be added again below.")
+            note.font = .systemFont(ofSize: 11.5 * s)
+            note.textColor = .secondaryLabelColor
+            let restore = NSButton(title: "Bring back \(removedCount) removed", target: self, action: #selector(restoreTopics))
+            restore.bezelStyle = .rounded
+            restore.controlSize = .small
+            restore.isEnabled = removedCount > 0
+            let editRow = NSStackView(views: [restore, note])
+            editRow.spacing = 10 * s
+            editRow.alignment = .centerY
+            topicsBox.addArrangedSubview(editRow)
+        }
+    }
+
+    /// A category in Edit list mode: a red remove button and its name.
+    /// ♥ Favorites always stays.
+    private func removableCell(_ t: Topic) -> NSView {
+        let label = NSTextField(labelWithString: t.title)
+        label.font = .systemFont(ofSize: 12.5 * s)
+        label.lineBreakMode = .byTruncatingTail
+        let cell: NSStackView
+        if t.slug == Favorites.slug {
+            label.textColor = .tertiaryLabelColor
+            let spacer = NSView()
+            spacer.widthAnchor.constraint(equalToConstant: 16 * s).isActive = true
+            cell = NSStackView(views: [spacer, label])
+        } else {
+            let remove = NSButton(image: NSImage(systemSymbolName: "minus.circle.fill",
+                                                 accessibilityDescription: "Remove \(t.title)")!,
+                                  target: self, action: #selector(removeTopic(_:)))
+            remove.isBordered = false
+            remove.contentTintColor = .systemRed
+            remove.identifier = NSUserInterfaceItemIdentifier(t.slug)
+            remove.toolTip = "Remove \(t.title) from the list"
+            remove.widthAnchor.constraint(equalToConstant: 16 * s).isActive = true
+            cell = NSStackView(views: [remove, label])
+        }
+        cell.spacing = 4 * s
+        cell.alignment = .centerY
+        cell.widthAnchor.constraint(equalToConstant: 138 * s).isActive = true
+        return cell
+    }
+
+    @objc private func toggleEditTopics() {
+        applyTopics()  // keep any boxes just ticked
+        editingTopics.toggle()
+        editTopicsButton.title = editingTopics ? "Done editing" : "Edit list"
+        showTopics(TopicStore.shared.topics)
+    }
+
+    /// Removes a category from the list (and from the chosen ones). Saved,
+    /// so it stays removed next time.
+    @objc private func removeTopic(_ sender: NSButton) {
+        guard let slug = sender.identifier?.rawValue else { return }
+        if let words = TopicStore.searchWords(slug) {
+            Settings.shared.searches.removeAll { $0 == words }
+        } else if !Settings.shared.hiddenTopics.contains(slug) {
+            Settings.shared.hiddenTopics.append(slug)
+        }
+        if Settings.shared.topicSlugs.contains(slug) {
+            Settings.shared.topicSlugs.removeAll { $0 == slug }  // the slideshow switches over
+        }
+        showTopics(TopicStore.shared.topics)
+    }
+
+    /// Puts every removed Unsplash category back in the list (unticked).
+    @objc private func restoreTopics() {
+        Settings.shared.hiddenTopics = []
+        showTopics(TopicStore.shared.topics)
     }
 
     private var durationStepValue: Double {
@@ -301,7 +454,95 @@ final class SettingsPanel: NSVisualEffectView {
         if PhotoFilter.allCases.indices.contains(i) { Settings.shared.filter = PhotoFilter.allCases[i] }
     }
 
+    @objc private func clockChanged() {
+        let i = clockControl.selectedSegment
+        if ClockStyle.allCases.indices.contains(i) { Settings.shared.clock = ClockStyle.allCases[i] }
+    }
+
+    @objc private func spanChanged(_ sender: NSButton) {
+        Settings.shared.spanDisplays = sender.state == .on
+    }
+
     @objc private func done() { onClose?() }
+
+    /// Adds the words in the search field as a category, ticked, and shows
+    /// photos for it right away. The last 8 searches stay in the list.
+    @objc private func addSearch() {
+        let words = searchField.stringValue.lowercased()
+            .split { $0.isWhitespace }.joined(separator: " ")
+        guard !words.isEmpty else { return }
+        let term = String(words.prefix(40))
+        searchField.stringValue = ""
+        applyTopics()  // keep any boxes just ticked
+        Settings.shared.searches = [term] + Settings.shared.searches.filter { $0 != term }
+        let slug = Settings.searchPrefix + term
+        var chosen = Settings.shared.topicSlugs.filter { slug != $0 }
+        // A search dropped from the list is no longer chosen either.
+        chosen.removeAll { $0.hasPrefix(Settings.searchPrefix) && !Settings.shared.searches.contains(String($0.dropFirst(Settings.searchPrefix.count))) }
+        Settings.shared.topicSlugs = chosen + [slug]
+        showTopics(TopicStore.shared.topics)
+    }
+
+    /// Writes "Nature Frames Favorites.json" to Downloads › Nature Frames.
+    @objc private func exportFavorites() {
+        guard !Favorites.shared.isEmpty else { return favoritesNote.stringValue = "No Favorites to export yet." }
+        guard let data = Favorites.shared.exportData() else { return }
+        let count = Favorites.shared.count
+        favoritesNote.stringValue = "Exporting…"
+        // Writing to Downloads can wait on macOS asking for permission, which
+        // the slideshow would hide; step it back while that happens.
+        stepBack { restore in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let dir = Saver.folder
+                let ok = (try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)) != nil
+                    && (try? data.write(to: dir.appendingPathComponent(Favorites.fileName), options: .atomic)) != nil
+                DispatchQueue.main.async {
+                    restore()
+                    self.favoritesNote.stringValue = ok
+                        ? "Saved \(count) to Downloads › Nature Frames › \(Favorites.fileName)"
+                        : "Couldn't save to Downloads."
+                }
+            }
+        }
+    }
+
+    /// Picks a Favorites file and adds its photos.
+    @objc private func importFavorites() {
+        stepBack { restore in
+            let open = NSOpenPanel()
+            open.allowedContentTypes = [.json]
+            open.directoryURL = Saver.folder
+            open.message = "Choose a Nature Frames Favorites file, exported from the website or another Mac"
+            open.prompt = "Import"
+            open.level = .modalPanel
+            NSApp.activate(ignoringOtherApps: true)
+            open.begin { response in
+                restore()
+                guard response == .OK, let url = open.url else { return }
+                do {
+                    let added = try Favorites.shared.importData(try Data(contentsOf: url))
+                    self.favoritesNote.stringValue = added == 0 ? "Nothing new: those are already Favorites."
+                        : "Added \(added) \(added == 1 ? "photo" : "photos") to Favorites."
+                    TopicStore.shared.refresh { topics in self.showTopics(topics) }
+                } catch {
+                    self.favoritesNote.stringValue = "That isn't a Nature Frames Favorites file."
+                }
+            }
+        }
+    }
+
+    /// Lowers the slideshow so a system panel or question can show, and
+    /// hands over a function that puts it back.
+    private func stepBack(_ body: (@escaping () -> Void) -> Void) {
+        NSApp.windows.forEach { if $0.level == .screenSaver { $0.level = .normal } }
+        NSApp.presentationOptions = []
+        body { [weak self] in
+            NSApp.windows.forEach { if $0 is SlideWindow { $0.level = .screenSaver; $0.orderFrontRegardless() } }
+            NSApp.presentationOptions = [.hideDock, .hideMenuBar]
+            NSApp.activate(ignoringOtherApps: true)
+            self?.window?.makeKeyAndOrderFront(nil)
+        }
+    }
 
     /// A category was checked or unchecked: switch the slideshow to the new
     /// categories right away. Clicks within a moment of each other are
@@ -319,7 +560,10 @@ final class SettingsPanel: NSVisualEffectView {
         applyTopicsWork?.cancel()
         applyTopicsWork = nil
         guard !topicChecks.isEmpty else { return false }
-        let chosen = topicChecks.filter { $0.button.state == .on }.map(\.slug)
+        // Keep chosen categories that aren't in the list (not loaded yet).
+        let listed = Set(topicChecks.map(\.slug))
+        let chosen = Settings.shared.topicSlugs.filter { !listed.contains($0) }
+            + topicChecks.filter { $0.button.state == .on }.map(\.slug)
         guard Set(chosen) != Set(Settings.shared.topicSlugs) else { return false }
         Settings.shared.topicSlugs = chosen  // the feed and slideshow switch over
         return true

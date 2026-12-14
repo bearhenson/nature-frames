@@ -168,9 +168,15 @@ final class TextLink: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    /// A line of information styled like the links, that isn't clickable
+    /// (the local time).
+    var isPassive = false {
+        didSet { setAccessibilityRole(isPassive ? .staticText : .link) }
+    }
+
     // The whole line is one target, so clicks on the icon or text both count.
     override func hitTest(_ point: NSPoint) -> NSView? {
-        frame.contains(point) ? self : nil
+        !isPassive && frame.contains(point) ? self : nil
     }
 
     private func setHover(_ on: Bool) {
@@ -199,6 +205,19 @@ final class TextLink: NSView {
         if bounds.contains(convert(event.locationInWindow, from: nil)) { action?() }
     }
     override func accessibilityPerformPress() -> Bool { action?(); return true }
+}
+
+/// A click anywhere on a view (the little map).
+final class ClickRecognizer: NSClickGestureRecognizer {
+    private let handler: () -> Void
+    init(_ handler: @escaping () -> Void) {
+        self.handler = handler
+        super.init(target: nil, action: nil)
+        target = self
+        action = #selector(fire)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    @objc private func fire() { handler() }
 }
 
 // MARK: - Credit
@@ -237,12 +256,17 @@ final class CreditView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard alphaValue > 0.05 else { return nil }
         let hit = super.hitTest(point)
-        if hit === self || hit === stack { return nil }
+        if hit === self || hit is NSStackView { return nil }
         if let hit, linkRow.alphaValue < 0.05, hit.isDescendant(of: linkRow) { return nil }
         return hit
     }
 
+    /// The photo the credit is for, so a map that arrives late isn't shown
+    /// on the next photo's credit.
+    private var shownID: String?
+
     func show(_ photo: UPhoto) {
+        shownID = photo.id
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         linkRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let s = scale
@@ -278,15 +302,16 @@ final class CreditView: NSView {
                                font: .systemFont(ofSize: 15 * s, weight: .regular),
                                accessibility: "No location given. Ask Claude for a best guess")
             ask.toolTip = "The photographer gave no location. Click to ask Claude (Anthropic's AI) "
-                + "for a best guess from the photo. Each guess uses your Anthropic API key "
+                + "for a best guess from the photo, its description and tags, where the photographer "
+                + "is based, and related photos on Unsplash. Each guess uses your Anthropic API key "
                 + "and costs a fraction of a cent; nothing is sent unless you click."
             ask.action = { [weak self] in self?.onGuess?(photo) }
             guessLine = ask
         case .asking?:
-            guessLine = Style.label(Style.text("Looking at the photo for clues…",
+            guessLine = Style.label(Style.text("Looking at the photo and its clues…",
                                                font: .systemFont(ofSize: 15 * s, weight: .regular), alpha: 0.75))
         case .noGuess?:
-            guessLine = Style.label(Style.text("No location given · Claude couldn't tell from the photo",
+            guessLine = Style.label(Style.text("No location given · not enough clues to guess",
                                                font: .systemFont(ofSize: 15 * s, weight: .regular), alpha: 0.7))
         default:
             break
@@ -297,21 +322,86 @@ final class CreditView: NSView {
             lastLine = guessLine
         }
         var place = photo.location
-        if case .guessed(let g)? = guessState { place = g }
+        var guess: LocationGuesser.Guess?
+        if case .guessed(let g, let why)? = guessState { place = g; guess = why }
         if let place, let maps = place.mapsURL {
-            let text = place.guessed ? "Best guess: \(place.name) · no location given" : place.name
+            let text = guess.map { "Best guess: \($0.lead.lowercased()) \(place.name) · \($0.confidenceText)" } ?? place.name
             let link = TextLink(symbol: place.guessed ? "questionmark.circle" : "mappin.and.ellipse", text: text,
                                 font: .systemFont(ofSize: 15 * s, weight: .regular),
                                 accessibility: place.guessed
                                     ? "Best guess: \(place.name). The photographer gave no location. Open in Google Maps"
                                     : "\(place.name), open in Google Maps")
-            link.toolTip = place.guessed
-                ? "The photographer gave no location. This is a best guess from looking at the photo. Open in Google Maps"
-                : "Open in Google Maps"
+            if let guess {
+                var tip = "The photographer gave no location. This is Claude's best guess, so it may be wrong."
+                if let clues = guess.clues, !clues.isEmpty {
+                    tip += "\n\nClues:\n" + clues.map { "• " + $0 }.joined(separator: "\n")
+                }
+                link.toolTip = tip + "\n\nClick to open in Google Maps"
+            } else {
+                link.toolTip = "Open in Google Maps"
+            }
             link.action = { [weak self] in self?.onOpen?(maps) }
-            stack.addArrangedSubview(link)
             stack.setCustomSpacing(8 * s, after: byline)
-            lastLine = link
+            if !place.guessed, let lat = place.latitude, let lng = place.longitude {
+                // Where in the world: a small map with a pin, and the time there.
+                let lines = NSStackView(views: [link])
+                lines.orientation = .vertical
+                lines.alignment = .leading
+                lines.spacing = 5 * s
+                func timeLine(_ time: String) -> TextLink {
+                    let line = TextLink(symbol: "clock", text: time,
+                                        font: .systemFont(ofSize: 14 * s, weight: .regular),
+                                        accessibility: "Local time there: \(time)")
+                    line.isPassive = true
+                    return line
+                }
+                if let time = WorldCard.localTime(latitude: lat, longitude: lng, country: place.country) {
+                    var line = timeLine(time)
+                    lines.addArrangedSubview(line)
+                    let id = photo.id
+                    WorldCard.lookUpZone(latitude: lat, longitude: lng) { [weak self, weak lines] zone in
+                        let exact = WorldCard.localTime(in: zone)
+                        guard let self, let lines, self.shownID == id, exact != time else { return }
+                        let better = timeLine(exact)
+                        lines.removeArrangedSubview(line)
+                        line.removeFromSuperview()
+                        lines.addArrangedSubview(better)
+                        line = better
+                    }
+                }
+                let mapSize = CGSize(width: 118 * s, height: 74 * s)
+                let map = NSImageView()
+                map.wantsLayer = true
+                map.layer?.cornerRadius = 8 * s
+                map.layer?.cornerCurve = .continuous
+                map.layer?.masksToBounds = true
+                map.layer?.borderWidth = 1
+                map.layer?.borderColor = NSColor.white.withAlphaComponent(0.35).cgColor
+                map.imageScaling = .scaleAxesIndependently
+                map.widthAnchor.constraint(equalToConstant: mapSize.width).isActive = true
+                map.heightAnchor.constraint(equalToConstant: mapSize.height).isActive = true
+                map.isHidden = true
+                map.setAccessibilityLabel("Map of \(place.name)")
+                map.toolTip = "Open in Google Maps"
+                map.addGestureRecognizer(ClickRecognizer { [weak self] in self?.onOpen?(maps) })
+                let row = NSStackView(views: [map, lines])
+                row.spacing = 12 * s
+                row.alignment = .centerY
+                stack.addArrangedSubview(row)
+                lastLine = row
+                let id = photo.id
+                WorldCard.map(latitude: lat, longitude: lng, size: mapSize,
+                              scale: window?.backingScaleFactor ?? 2) { [weak self, weak map] image in
+                    guard let self, let map, let image, self.shownID == id else { return }
+                    map.image = image
+                    map.alphaValue = 0
+                    map.isHidden = false
+                    NSAnimationContext.runAnimationGroup { $0.duration = 0.5; map.animator().alphaValue = 1 }
+                }
+            } else {
+                stack.addArrangedSubview(link)
+                lastLine = link
+            }
         }
 
         var links: [(String, URL?)] = [
@@ -374,11 +464,24 @@ final class SlideshowView: NSView {
     private let gear: PillButton
     private let saveButton: PillButton
     private let heartButton: PillButton
+    /// Pause / Play, for those who don't know about the Space bar.
+    private let pauseButton: PillButton
+    /// Previous and next photo, at the left and right edges while the
+    /// controls are up (the same as ← and →).
+    private let prevButton: PillButton
+    private let nextButton: PillButton
+    /// Where a click on the photo hid the controls: small movements of the
+    /// mouse near there don't bring them straight back.
+    private var hiddenByClickAt: NSPoint?
+    private var singleClickWork: DispatchWorkItem?
     private let saveNote = NSTextField(labelWithString: "")
     private let saveNotePill = NSView()
     private var saving = false
     private var saveNoteWork: DispatchWorkItem?
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
+    /// The optional clock in the bottom-right corner (Settings › Clock).
+    private let clockLabel = NSTextField(labelWithString: "")
+    private var clockTimer: Timer?
     /// The big heart that pops up on a double-click (as on Instagram).
     private let heartLayer = CALayer()
     /// The "Paused" / "Resuming" badge in the middle of the screen.
@@ -393,6 +496,27 @@ final class SlideshowView: NSView {
     private var driftStarted: CFTimeInterval = 0
     private var driftLength: CFTimeInterval = 0
     private var settingsPanel: SettingsPanel?
+    /// The view size the photo layers were last sized for (a panning photo
+    /// is wider than the screen, so layout leaves it alone otherwise).
+    private var laidOutSize = CGSize.zero
+
+    // One photo across every display (Settings › Several displays). The
+    // leader, on the main display, picks the photos and shows the credit;
+    // the followers show the same photo. Each photo layer is the size of
+    // the whole panorama, placed so this display shows its own part.
+    /// This display's place within all the displays together (points, the
+    /// panorama's bottom-left at 0,0), when spanning.
+    var panorama: CGRect?
+    var panoramaSize: CGSize = .zero
+    private var followers: [SlideshowView] = []
+    private weak var leader: SlideshowView?
+    private var isFollower: Bool { leader != nil }
+
+    /// Makes this view the leader of a panorama shown on `others` too.
+    func lead(_ others: [SlideshowView]) {
+        followers = others
+        others.forEach { $0.leader = self }
+    }
 
     private var current: Feed.Item?
     /// Photos already shown on this screen, for the arrow keys.
@@ -416,6 +540,9 @@ final class SlideshowView: NSView {
         saveButton = PillButton(symbol: "arrow.down.to.line", size: 14 * s,
                                 accessibility: "Save this photo to Downloads")
         heartButton = PillButton(symbol: "heart", size: 14 * s, accessibility: "Add to Favorites")
+        pauseButton = PillButton(symbol: "pause.fill", size: 14 * s, accessibility: "Pause")
+        prevButton = PillButton(symbol: "chevron.left", size: 17 * s, accessibility: "Previous photo")
+        nextButton = PillButton(symbol: "chevron.right", size: 17 * s, accessibility: "Next photo")
         super.init(frame: frame)
 
         wantsLayer = true
@@ -474,6 +601,8 @@ final class SlideshowView: NSView {
         saveButton.toolTip = "Save this photo to Downloads"
         heartButton.action = { [weak self] in self?.toggleFavorite() }
         heartButton.toolTip = "Add to Favorites (L)"
+        pauseButton.action = { [weak self] in self?.togglePause() }
+        pauseButton.toolTip = "Pause (Space)"
 
         let topRow = NSStackView(views: [hintPill, gear])
         topRow.spacing = 12 * s
@@ -487,15 +616,31 @@ final class SlideshowView: NSView {
         chrome.addArrangedSubview(topRow)
         chrome.addArrangedSubview(saveRow)
         chrome.addArrangedSubview(heartButton)
+        chrome.addArrangedSubview(pauseButton)
         chrome.alphaValue = 0
         chrome.translatesAutoresizingMaskIntoConstraints = false
         addSubview(chrome)
+
+        prevButton.action = { [weak self] in self?.goBack(); self?.activateControls() }
+        prevButton.toolTip = "Previous photo (←)"
+        nextButton.action = { [weak self] in self?.advance(); self?.activateControls() }
+        nextButton.toolTip = "Next photo (→)"
+        for b in [prevButton, nextButton] {
+            b.alphaValue = 0
+            b.isHidden = true   // no clicks while faded out
+            b.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(b)
+        }
 
         statusLabel.attributedStringValue = Style.text("", font: .systemFont(ofSize: 18 * s))
         statusLabel.alignment = .center
         statusLabel.translatesAutoresizingMaskIntoConstraints = false
         statusLabel.isHidden = true
         addSubview(statusLabel)
+
+        clockLabel.alignment = .right
+        clockLabel.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(clockLabel)
 
         // The double-click heart and the pause badge sit above the photo.
         for l in [heartLayer, badgeLayer] {
@@ -528,13 +673,20 @@ final class SlideshowView: NSView {
 
         NSLayoutConstraint.activate([
             chrome.topAnchor.constraint(equalTo: topAnchor, constant: 28 * s),
+            prevButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32 * s),
+            prevButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            nextButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -32 * s),
+            nextButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             pausedPill.topAnchor.constraint(equalTo: topAnchor, constant: 28 * s),
             pausedPill.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32 * s),
             chrome.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -32 * s),
             statusLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
             statusLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
             statusLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 620 * s),
+            clockLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -64 * s),
+            clockLabel.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -54 * s),
         ])
+        updateClock()
 
         let nc = NotificationCenter.default
         nc.addObserver(forName: Settings.filterChanged, object: nil, queue: .main) { [weak self] _ in
@@ -548,6 +700,9 @@ final class SlideshowView: NSView {
             guard let self, let photo = self.current?.photo, photo.id == note.object as? String else { return }
             self.credit.show(photo)
             self.activateControls()   // keep the credit up so the answer is seen
+        }
+        nc.addObserver(forName: Settings.clockChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.updateClock()
         }
         nc.addObserver(forName: Settings.topicsChanged, object: nil, queue: .main) { [weak self] _ in
             self?.switchCategories()
@@ -569,9 +724,12 @@ final class SlideshowView: NSView {
         photoLayer.frame = bounds
         // Set bounds/position, not frame: the photos carry a zoom transform,
         // and setting frame on a transformed layer would shrink it.
-        for l in [front, back] {
-            l.bounds = CGRect(origin: .zero, size: bounds.size)
-            l.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        if bounds.size != laidOutSize && panorama == nil {
+            laidOutSize = bounds.size
+            for l in [front, back] {
+                l.bounds = CGRect(origin: .zero, size: bounds.size)
+                l.position = CGPoint(x: bounds.midX, y: bounds.midY)
+            }
         }
         shade.frame = bounds
         let mid = CGPoint(x: bounds.midX, y: bounds.midY)
@@ -590,9 +748,12 @@ final class SlideshowView: NSView {
     func start() {
         guard !running else { return }
         running = true
+        if isFollower { return }  // the leader brings the photos
         let scale = window?.backingScaleFactor ?? 2
-        feed.target = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+        let size = panorama != nil ? panoramaSize : bounds.size
+        feed.target = CGSize(width: size.width * scale, height: size.height * scale)
         updateStatus()
+        updateClock()
         advance()
         flashHint()
         // NF_TEST_SAVE=1 shows the controls and presses Save on the first photo (for testing).
@@ -609,6 +770,8 @@ final class SlideshowView: NSView {
     }
 
     func stop() {
+        clockTimer?.invalidate()
+        clockTimer = nil
         running = false
         advanceTimer?.invalidate()
         advanceTimer = nil
@@ -617,6 +780,7 @@ final class SlideshowView: NSView {
     /// Next photo: forward through photos already shown (after going back
     /// with ←), otherwise a new one from the feed.
     private func advance() {
+        if let leader { return leader.advance() }
         guard running else { return }
         if shownIndex < shown.count - 1 {
             shownIndex += 1
@@ -646,6 +810,7 @@ final class SlideshowView: NSView {
 
     /// Previous photo, from the last few shown on this screen.
     private func goBack() {
+        if let leader { return leader.goBack() }
         guard running, shownIndex > 0 else { return }
         shownIndex -= 1
         show(shown[shownIndex], backward: true)
@@ -664,7 +829,7 @@ final class SlideshowView: NSView {
     }
 
     private func scheduleAdvance() {
-        guard running, current != nil, !paused else { return }
+        guard running, current != nil, !paused, !isFollower else { return }
         advanceTimer?.invalidate()
         let t = Timer(timeInterval: Settings.shared.duration, repeats: false) { [weak self] _ in self?.advance() }
         RunLoop.main.add(t, forMode: .common)
@@ -692,23 +857,60 @@ final class SlideshowView: NSView {
         current = item
         updateStatus()
         updateHeart()
+        if controlsActive { setNavButtons(visible: true, duration: 0.3) }  // dim ‹ at the first photo
         let incoming = back
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         incoming.removeAllAnimations()
         incoming.contents = image
-        incoming.transform = CATransform3DIdentity
-        incoming.bounds = CGRect(origin: .zero, size: bounds.size)
+        // On a portrait display, a wide photo is shown at full height and
+        // pans slowly from one side to the other, so the whole scene is seen
+        // (as on the website). Otherwise it fills the screen.
+        let imageAspect = CGFloat(image.width) / CGFloat(max(image.height, 1))
+        let screenAspect = bounds.width / max(bounds.height, 1)
+        let pans = panorama == nil && screenAspect < 1 && imageAspect > screenAspect * 1.3
+        let width = pans ? min(bounds.height * imageAspect, bounds.width * 3) : bounds.width
+        let overflow = width - bounds.width
+        let direction: CGFloat = Bool.random() ? 1 : -1
+        let start = pans ? CATransform3DMakeTranslation(direction * overflow / 2, 0, 0) : CATransform3DIdentity
+        incoming.transform = start
+        incoming.bounds = CGRect(origin: .zero, size: CGSize(width: width, height: bounds.height))
         incoming.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        if let panorama {
+            // The whole panorama, placed so this display shows its own part.
+            incoming.bounds = CGRect(origin: .zero, size: panoramaSize)
+            incoming.position = CGPoint(x: panoramaSize.width / 2 - panorama.minX,
+                                        y: panoramaSize.height / 2 - panorama.minY)
+        }
         incoming.zPosition = 1
         front.zPosition = 0
         CATransaction.commit()
 
-        // Slow drift: a gentle zoom toward a random point.
-        let zoom: CGFloat = 1.08
-        let dx = CGFloat.random(in: -0.022...0.022) * bounds.width
-        let dy = CGFloat.random(in: -0.022...0.022) * bounds.height
-        driftEnd = CATransform3DTranslate(CATransform3DMakeScale(zoom, zoom, 1), dx, dy, 0)
+        if pans {
+            driftEnd = CATransform3DMakeTranslation(-direction * overflow / 2, 0, 0)
+        } else {
+            // Slow drift: a gentle zoom toward the photo's subject (smart drift),
+            // or toward a random point when nothing stands out.
+            let zoom: CGFloat = 1.08
+            var dx = CGFloat.random(in: -0.022...0.022) * bounds.width
+            var dy = CGFloat.random(in: -0.022...0.022) * bounds.height
+            if let focus = item.focus {
+                // Where the subject sits on screen, from the centre, with the
+                // photo filling the screen (some of it cropped away).
+                let fill = max(bounds.width / CGFloat(image.width), bounds.height / CGFloat(image.height))
+                let shown = CGSize(width: CGFloat(image.width) * fill, height: CGFloat(image.height) * fill)
+                let fx = max(-bounds.width / 2, min(bounds.width / 2, (focus.x - 0.5) * shown.width))
+                let fy = max(-bounds.height / 2, min(bounds.height / 2, (focus.y - 0.5) * shown.height))
+                // Zooming in about that point moves it no further than the edge
+                // of the zoomed photo, so no black edge can show.
+                dx = -fx * (zoom - 1) / zoom
+                dy = -fy * (zoom - 1) / zoom
+            }
+            driftEnd = CATransform3DTranslate(CATransform3DMakeScale(zoom, zoom, 1), dx, dy, 0)
+        }
+        // Across displays: one gentle zoom about the panorama's centre, the
+        // same on every screen, so the photo lines up at the seams.
+        if panorama != nil { driftEnd = CATransform3DMakeScale(1.05, 1.05, 1) }
         let length = Settings.shared.duration + fade + 1
         if paused {
             // Paused (browsing with the arrow keys): the photo holds still
@@ -716,7 +918,7 @@ final class SlideshowView: NSView {
             driftStarted = CACurrentMediaTime()
             driftLength = length
         } else {
-            startDrift(on: incoming, from: CATransform3DIdentity, duration: length)
+            startDrift(on: incoming, from: start, duration: length)
         }
 
         let outgoing = front
@@ -728,12 +930,15 @@ final class SlideshowView: NSView {
             if outgoing !== self.front {
                 outgoing.opacity = 0
                 outgoing.removeAnimation(forKey: "move")
-                outgoing.position = CGPoint(x: self.bounds.midX, y: self.bounds.midY)
+                if self.panorama == nil { outgoing.position = CGPoint(x: self.bounds.midX, y: self.bounds.midY) }
             }
             CATransaction.commit()
         }
         front = incoming
         back = outgoing
+        // The other displays show the same photo; only this one has the credit.
+        for f in followers { f.present(item, image, backward: backward) }
+        if isFollower { return }
 
         // The credit for the new photo shows briefly, then fades away.
         NSAnimationContext.runAnimationGroup({ ctx in
@@ -770,7 +975,10 @@ final class SlideshowView: NSView {
         defer { CATransaction.commit() }
         incoming.opacity = 1
 
-        switch Settings.shared.transition {
+        var style = Settings.shared.transition
+        // Slide and Push move each screen on its own; across displays, fade.
+        if panorama != nil && (style == .slide || style == .push) { style = .crossFade }
+        switch style {
         case .crossFade:
             animate(incoming, "opacity", from: 0, to: 1, duration: fade, name: "fade")
             return fade
@@ -861,8 +1069,27 @@ final class SlideshowView: NSView {
                 ctx.duration = 0.4
                 chrome.animator().alphaValue = 1
             }
+            setNavButtons(visible: true, duration: 0.4)
         }
         scheduleControlsHide(after: creditSeconds)
+    }
+
+    /// Fades the previous and next buttons in or out. The previous button
+    /// is dimmed when there's no earlier photo to go back to.
+    private func setNavButtons(visible: Bool, duration: TimeInterval) {
+        let owner = leader ?? self
+        let canGoBack = owner.shownIndex > 0
+        if visible { prevButton.isHidden = false; nextButton.isHidden = false }
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = duration
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            prevButton.animator().alphaValue = visible ? (canGoBack ? 1 : 0.35) : 0
+            nextButton.animator().alphaValue = visible ? 1 : 0
+        }, completionHandler: { [weak self] in
+            guard let self, !self.controlsActive else { return }
+            self.prevButton.isHidden = true
+            self.nextButton.isHidden = true
+        })
     }
 
     /// Shows just the top-right hint (Esc to exit, arrows) for a few seconds.
@@ -888,19 +1115,24 @@ final class SlideshowView: NSView {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: w)
     }
 
-    private func deactivateControls() {
+    /// Fades the controls away: slowly on their own after a while, or
+    /// quicker (`duration` 0.7) when the viewer clicks the photo.
+    private func deactivateControls(force: Bool = false, duration: TimeInterval = 1.6) {
         // Stay up while Settings is open or the pointer rests on a control.
-        if settingsPanel != nil || saving || pointerOverControls() {
+        if !force && (settingsPanel != nil || saving || pointerOverControls()) {
             scheduleControlsHide(after: 1)
             return
         }
+        hideControlsWork?.cancel()
         controlsActive = false
-        setOverlay(visible: false, duration: 1.6)
-        credit.setLinksVisible(false, duration: 1.6)
+        setOverlay(visible: false, duration: duration)
+        credit.setLinksVisible(false, duration: duration)
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 1.6
+            ctx.duration = duration
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             chrome.animator().alphaValue = 0
         }
+        setNavButtons(visible: false, duration: duration)
         NSCursor.setHiddenUntilMouseMoves(true)
     }
 
@@ -909,6 +1141,48 @@ final class SlideshowView: NSView {
         let p = convert(window.mouseLocationOutsideOfEventStream, from: nil)
         let creditRect = credit.convert(credit.stack.frame, to: self).insetBy(dx: -20, dy: -20)
         return creditRect.contains(p) || chrome.frame.insetBy(dx: -20, dy: -20).contains(p)
+            || prevButton.frame.insetBy(dx: -20, dy: -20).contains(p)
+            || nextButton.frame.insetBy(dx: -20, dy: -20).contains(p)
+    }
+
+    // MARK: Clock
+
+    private static let timeFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.timeStyle = .short
+        f.dateStyle = .none
+        return f
+    }()
+    private static let dateFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.setLocalizedDateFormatFromTemplate("EEEEMMMMd")
+        return f
+    }()
+
+    /// Shows (or hides) the clock and sets it to the minute; then wakes on
+    /// the next minute to do it again.
+    private func updateClock() {
+        clockTimer?.invalidate()
+        clockTimer = nil
+        let style = Settings.shared.clock
+        clockLabel.isHidden = style == .off
+        guard style != .off else { return }
+        let now = Date()
+        let text = NSMutableAttributedString(attributedString:
+            Style.text(Self.timeFormat.string(from: now), font: Style.serif(46 * s, .light), alpha: 0.92))
+        if style == .timeAndDate {
+            text.append(Style.text("\n" + Self.dateFormat.string(from: now),
+                                   font: .systemFont(ofSize: 15 * s, weight: .medium), alpha: 0.85, kern: 0.3))
+        }
+        let para = NSMutableParagraphStyle()
+        para.alignment = .right
+        text.addAttribute(.paragraphStyle, value: para, range: NSRange(location: 0, length: text.length))
+        clockLabel.attributedStringValue = text
+        let next = Calendar.current.nextDate(after: now, matching: DateComponents(second: 0),
+                                             matchingPolicy: .nextTime) ?? now.addingTimeInterval(60)
+        let t = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in self?.updateClock() }
+        RunLoop.main.add(t, forMode: .common)
+        clockTimer = t
     }
 
     // MARK: Drift, pause and resume
@@ -929,6 +1203,7 @@ final class SlideshowView: NSView {
     }
 
     private func togglePause() {
+        if let leader { return leader.togglePause() }
         paused ? resume() : pause()
     }
 
@@ -944,8 +1219,10 @@ final class SlideshowView: NSView {
         front.removeAnimation(forKey: "drift")
         CATransaction.commit()
         driftLength = max(0, driftLength - (CACurrentMediaTime() - driftStarted))
+        followers.forEach { $0.pause() }
         showBadge(symbol: "pause.fill", text: "Paused")
         setPausedPill(visible: true)
+        updatePauseButton()
     }
 
     /// Space again: carry on from where the photo stopped.
@@ -953,9 +1230,16 @@ final class SlideshowView: NSView {
         guard paused else { return }
         paused = false
         startDrift(on: front, from: front.transform, duration: max(driftLength, 1))
+        followers.forEach { $0.resume() }
         showBadge(symbol: "play.fill", text: "Resuming")
         setPausedPill(visible: false)
+        updatePauseButton()
         scheduleAdvance()
+    }
+
+    private func updatePauseButton() {
+        pauseButton.setSymbol(paused ? "play.fill" : "pause.fill", accessibility: paused ? "Play" : "Pause")
+        pauseButton.toolTip = paused ? "Play (Space)" : "Pause (Space)"
     }
 
     /// The badge in the middle of the screen: pops in, then fades away.
@@ -1164,13 +1448,37 @@ final class SlideshowView: NSView {
         tracking = t
     }
 
-    override func mouseMoved(with event: NSEvent) { activateControls() }
+    override func mouseMoved(with event: NSEvent) {
+        // Just after a click hid the controls, the small wobble of the
+        // mouse shouldn't bring them back; a real move does.
+        if let p = hiddenByClickAt {
+            let q = event.locationInWindow
+            if hypot(q.x - p.x, q.y - p.y) < 40 * s { return }
+            hiddenByClickAt = nil
+        }
+        activateControls()
+    }
 
-    // Only Esc ends the slideshow. Clicks and other keys just show the controls.
+    // Only Esc ends the slideshow. A click on the photo (not on a control)
+    // shows the controls, or fades them away if they're up.
     override func mouseDown(with event: NSEvent) {
         if settingsPanel != nil { toggleSettings(); return }
+        singleClickWork?.cancel()
         if event.clickCount == 2 { favoriteByDoubleClick(); return }
-        activateControls()
+        guard controlsActive else {
+            hiddenByClickAt = nil
+            activateControls()
+            return
+        }
+        // Wait a moment in case this is the first click of a double-click.
+        let at = event.locationInWindow
+        let w = DispatchWorkItem { [weak self] in
+            guard let self, self.controlsActive else { return }
+            self.hiddenByClickAt = at
+            self.deactivateControls(force: true, duration: 0.7)
+        }
+        singleClickWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: w)
     }
 
     private enum Key { static let esc: UInt16 = 53, left: UInt16 = 123, right: UInt16 = 124, space: UInt16 = 49 }

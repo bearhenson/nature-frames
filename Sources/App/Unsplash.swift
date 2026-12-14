@@ -31,12 +31,14 @@ struct UPhoto {
         let name: String
         let latitude: Double?
         let longitude: Double?
+        /// The country, when given ("Iceland"); helps find the local time.
+        let country: String?
         /// True for a best guess (see LocationGuesser), not the photographer's own.
         let guessed: Bool
 
         /// A best guess; its map link searches for the place name.
         init(guessed place: String) {
-            name = place; latitude = nil; longitude = nil; guessed = true
+            name = place; latitude = nil; longitude = nil; country = nil; guessed = true
         }
 
         /// Google Maps at the photo's coordinates, or a search for the place name.
@@ -63,6 +65,8 @@ struct UPhoto {
             guard !picked.isEmpty else { return nil }
             name = picked
             guessed = false
+            let lastPart = picked.split(separator: ",").last.map { $0.trimmingCharacters(in: .whitespaces) }
+            self.country = country.isEmpty ? lastPart : country
             let pos = j["position"] as? [String: Any]
             let lat = pos?["latitude"] as? Double, lng = pos?["longitude"] as? Double
             // Unsplash sends 0,0 when there are no coordinates.
@@ -281,6 +285,29 @@ final class Unsplash {
         }
     }
 
+    /// Clues for a location guess (see LocationGuesser): the photo in full
+    /// (with its tags and collections) and the photos Unsplash calls related.
+    /// Two requests, made only when the viewer asks for a guess, and skipped
+    /// when fewer than 10 requests are left this hour so the slideshow keeps
+    /// enough for its photos. Either part is nil/empty if it couldn't be had.
+    func locationClues(for id: String,
+                       done: @escaping (_ photo: [String: Any]?, _ related: [[String: Any]]) -> Void) {
+        if let remaining, remaining < 10 { return DispatchQueue.main.async { done(nil, []) } }
+        guard let safe = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(["-", "_"])) else {
+            return DispatchQueue.main.async { done(nil, []) }
+        }
+        get("/photos/\(safe)", []) { [weak self] r in
+            let photo = (try? r.get()) as? [String: Any]
+            guard let self else { return done(photo, []) }
+            self.get("/photos/\(safe)/related", []) { r in
+                let json = try? r.get()
+                let related = ((json as? [String: Any])?["results"] as? [[String: Any]])
+                    ?? (json as? [[String: Any]]) ?? []
+                done(photo, related)
+            }
+        }
+    }
+
     /// Tells Unsplash a photo was downloaded (saved), as the API guidelines
     /// require; this credits the photographer. One API request.
     func trackDownload(_ photo: UPhoto) {
@@ -335,6 +362,10 @@ final class TopicStore {
 
     /// Where "More … photos" links go: the topic page, or the account's page.
     func pageURL(for slug: String) -> String {
+        if let words = Self.searchWords(slug) {
+            let q = words.split(separator: " ").joined(separator: "-")
+            return "https://unsplash.com/s/photos/\(q.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? q)"
+        }
         if let user = Self.accounts[slug] { return "https://unsplash.com/@\(user)" }
         return "https://unsplash.com/t/\(slug)"
     }
@@ -367,8 +398,14 @@ final class TopicStore {
         }
     }
 
+    /// The words of a category the viewer added ("search:foxes" -> "foxes").
+    static func searchWords(_ slug: String) -> String? {
+        slug.hasPrefix(Settings.searchPrefix) ? String(slug.dropFirst(Settings.searchPrefix.count)) : nil
+    }
+
     /// Words to search for a category ("Fashion & Beauty" -> "fashion beauty").
     func searchTerm(for slug: String) -> String {
+        if let words = Self.searchWords(slug) { return words }
         let title = title(for: slug) ?? slug
         return title.lowercased().replacingOccurrences(of: "&", with: " ")
             .split(separator: " ").joined(separator: " ")
@@ -376,6 +413,7 @@ final class TopicStore {
 
     /// The topic's name, or one made from its slug ("street-photography" -> "Street Photography").
     func title(for slug: String) -> String? {
-        topics.first { $0.slug == slug }?.title ?? slug.replacingOccurrences(of: "-", with: " ").capitalized
+        if let words = Self.searchWords(slug) { return words.prefix(1).uppercased() + words.dropFirst() }
+        return topics.first { $0.slug == slug }?.title ?? slug.replacingOccurrences(of: "-", with: " ").capitalized
     }
 }

@@ -33,11 +33,25 @@ enum PhotoTransition: String, CaseIterable {
     }
 }
 
+/// An optional clock in the bottom-right corner.
+enum ClockStyle: String, CaseIterable {
+    case off, time, timeAndDate
+
+    var title: String {
+        switch self {
+        case .off: return "Off"
+        case .time: return "Time"
+        case .timeAndDate: return "Time and date"
+        }
+    }
+}
+
 final class Settings {
     static let shared = Settings()
     static let changed = Notification.Name("NatureFramesSettingsChanged")
     static let topicsChanged = Notification.Name("NatureFramesTopicsChanged")
     static let filterChanged = Notification.Name("NatureFramesFilterChanged")
+    static let clockChanged = Notification.Name("NatureFramesClockChanged")
 
     static let defaultTopics = ["nature", "animals"]
     private let d = UserDefaults.standard
@@ -78,6 +92,23 @@ final class Settings {
         set { d.set(newValue, forKey: "Topics"); post(Self.topicsChanged) }
     }
 
+    /// Words the viewer added as their own categories ("lighthouses"), most
+    /// recent first. Each is chosen as the category slug "search:<words>".
+    var searches: [String] {
+        get { d.stringArray(forKey: "Searches") ?? [] }
+        set { d.set(Array(newValue.prefix(Self.searchesKept)), forKey: "Searches") }
+    }
+    static let searchesKept = 8
+
+    /// Categories the viewer removed from the list in Settings (Edit list),
+    /// so there are fewer to choose from. Unsplash topic slugs; the
+    /// viewer's own searches are simply dropped from `searches` instead.
+    var hiddenTopics: [String] {
+        get { d.stringArray(forKey: "HiddenTopics") ?? [] }
+        set { d.set(newValue, forKey: "HiddenTopics") }
+    }
+    static let searchPrefix = "search:"
+
     /// Seconds the Mac must be idle before the slideshow starts by itself;
     /// 0 means never. Read by the natureframes-idle helper.
     var idleSeconds: Double {
@@ -111,9 +142,21 @@ final class Settings {
         (240, "4 hours"), (0, "Until I press Esc"),
     ]
 
+    /// With two or more displays: one photo spread across all of them,
+    /// instead of a different photo on each. Applies from the next start.
+    var spanDisplays: Bool {
+        get { d.bool(forKey: "SpanDisplays") }
+        set { d.set(newValue, forKey: "SpanDisplays") }
+    }
+
     var filter: PhotoFilter {
         get { PhotoFilter(rawValue: d.string(forKey: "Filter") ?? "") ?? .original }
         set { d.set(newValue.rawValue, forKey: "Filter"); post(Self.filterChanged) }
+    }
+
+    var clock: ClockStyle {
+        get { ClockStyle(rawValue: d.string(forKey: "Clock") ?? "") ?? .off }
+        set { d.set(newValue.rawValue, forKey: "Clock"); post(Self.clockChanged) }
     }
 
     private func post(_ name: Notification.Name) {

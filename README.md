@@ -9,10 +9,12 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 ## Features
 
 ### The slideshow
-- **Full-screen photos on every display**, each screen showing a different photo.
-- **A slow drift** on each photo, and a **transition** of your choice between them.
+- **Full-screen photos on every display**, each screen showing a different photo, or **one photo spread across all of them** as a panorama (Settings › Several displays). In panorama mode the main display picks the photos and shows the credit, ← → and Space work from any screen, and Slide and Push become a cross-fade so the photo stays lined up at the seams.
+- **A slow drift** on each photo, and a **transition** of your choice between them. The drift is **smart**: it zooms in gently on the photo's subject (the bird, the peak, the lighthouse), found on the Mac by Apple's Vision, so nothing is sent anywhere. When nothing stands out, it drifts toward a random point as before.
+- **Portrait displays:** on a screen turned on its side, wide photos show at full height and **pan slowly across** instead, so you see the whole scene.
 - **The photo comes first.** The title and photographer credit show for about 3 seconds, then fade away.
 - **Where it was taken.** When the photographer added a location (about two photos in three), it shows under the credit with a 📍 pin. Click it to open the spot in **Google Maps**.
+- **Where in the world.** When the photo has a map position (most located photos do), a small **satellite map** with a pin sits beside the place name, and a line underneath gives the **local time there**, such as "6:40 AM there · 9 hours ahead". Click the map to open Google Maps. The map comes from Apple Maps and the time from the Mac's own time-zone table, checked with Apple's geocoder now and then; neither uses Unsplash requests.
 - **Starts when the Mac is idle**, after the time you choose in Settings (1½ minutes at first). It stays out of the way when the screen is locked or asleep, when the Mac's own screen saver is running, or while a video is playing.
 - **Plays for as long as you choose** (10 minutes at first), then hands over to the Mac's own screen saver, or display sleep if no screen saver is set, and closes when it does. Or keep it playing until you press Esc.
 
@@ -26,9 +28,12 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 ### Keyboard and mouse
 - **L** adds the photo on screen to Favorites, or removes it.
 - **← and →** go to the previous and next photo. The last 12 photos on each screen are kept for going back.
+- **The ‹ and › buttons** at the left and right edges of the screen do the same with a click. They show with the other controls, and ‹ is dimmed when there's no earlier photo to go back to.
 - **Space** pauses the slideshow: the photo stays and holds still, and a **Paused** badge shows in the middle of the screen, then a small "Paused · Space to resume" pill stays in the top-left corner. Press Space again and a **Resuming** badge shows as the slideshow carries on. ← and → still browse while paused.
+- **The Pause button** (❚❚, below the ♥ button) does the same as Space, and turns into ▶ Play while paused.
 - **Double-click** the photo to add it to Favorites, with a big heart that pops up in the middle, as on Instagram.
 - **Esc** is the only key that ends the slideshow. A hint in the top-right corner says so when the slideshow starts and whenever the controls are showing.
+- **Click the photo** to hide the controls: the credit, links and buttons fade gently away (a little faster than when they fade on their own), so you can look at the photo. A small nudge of the mouse right after doesn't bring them straight back; a real move or another click does. Clicks on a button or link still do what they say.
 - **Move the mouse** (or click, or press another key) to bring back the credit and the links:
   - **More by the photographer** opens their Unsplash profile.
   - **This photo & related images** opens the photo's Unsplash page.
@@ -36,10 +41,11 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
   Clicking a link opens it in your default browser and closes the slideshow.
 
 ### Best-guess locations
-- About 4 in 10 Unsplash photos come with no location. For those, the credit offers **"Guess where this was taken"**. Click it and Nature Frames asks Claude (Anthropic's AI, using the small, fast Haiku model) to look at the photo and guess.
-- **Only when you click.** Nothing is ever sent to Anthropic automatically, so you decide what your API key spends. While it looks, the line reads "Looking at the photo for clues…".
-- A guess is marked clearly: **"? Best guess: Lofoten, Norway · no location given"**, with a question-mark icon instead of the map pin. It still opens Google Maps, and hovering over it explains that the photographer gave no location. Saved notes say "best guess" too.
-- It only guesses when reasonably confident. For close-ups, skies, animals and scenery that could be anywhere, the line reads "Claude couldn't tell from the photo".
+- About 4 in 10 Unsplash photos come with no location. For those, the credit offers **"Guess where this was taken"**. Click it and Nature Frames asks Claude (Anthropic's AI, using the small, fast Haiku model) to work out where it was taken.
+- **It weighs several clues, not just the picture.** Besides the photo itself, Claude gets its title and description, its tags and collections, where the photographer says they're based, and up to 12 related photos on Unsplash (their titles, descriptions and photographers, marking any by the same photographer). A landmark it recognises or the photographer's own words count most; where the photographer lives counts least, since people travel.
+- **Only when you click.** Nothing is ever sent to Anthropic automatically, so you decide what your API key spends. Each click also makes 2 Unsplash requests for the clues (skipped when fewer than 10 are left this hour, so the slideshow keeps enough). While it looks, the line reads "Looking at the photo and its clues…".
+- A guess is marked clearly, with how sure it is: **"? Best guess: probably Moraine Lake, Canada · fairly sure"**, "possibly … · some clues agree" or "perhaps … · a loose guess", with a question-mark icon instead of the map pin. The less sure it is, the less specific the place (a loose guess may name only a country). It still opens Google Maps, and hovering over it lists the clues Claude relied on. Saved notes include the confidence and clues too.
+- With nothing to go on (close-ups, skies, the Moon), the line reads "not enough clues to guess".
 - Each answer is kept, so a photo is never paid for twice, and browsing back costs nothing. If a lookup fails (offline or busy), you can click to try again.
 - It needs an Anthropic API key: add `ANTHROPIC_API_KEY=...` to the project's `.env` file (see `.env.example`); you can get a key at console.anthropic.com. Each guess costs a fraction of a cent. Without a key, the link doesn't appear and everything else works as before.
 
@@ -56,15 +62,19 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - In Settings, **♥ Favorites** is the first category, with how many photos you've added. Tick it alone for a **Favorites-only slideshow**, or with other categories to mix your favorites in. With no favorites yet, it shows other photos as if nothing were ticked.
 - Favorite photos keep their credit, location and links, and the credit reads "♥ Favorites · Nature" (or whichever category the photo came from).
 - Showing favorites costs no Unsplash API requests. Only each photo's details are kept (up to 1,000), in `~/Library/Application Support/Nature Frames/favorites.json`; the images still come from Unsplash. Offline, favorites with a copy in the cache still play.
-- The website version keeps its own Favorites in each browser.
+- **Move Favorites between the Mac and the website.** In Settings, **Export ♥ Favorites** saves them to *Downloads › Nature Frames › Nature Frames Favorites.json*. On the website, Settings › **Import ♥ Favorites** takes that file, and the website's **Export** makes one the Mac takes with **Import ♥ Favorites…**. Importing adds only the photos you don't have yet, so it's safe to do again. It also works between two Macs.
+- Otherwise the website keeps its own Favorites in each browser.
 
 ### Settings (the ⚙︎ gear, top right)
 - **Time on each photo**: 10, 15 or 20 seconds, then every 30 seconds up to 5 minutes, every minute up to 10 minutes, and every 5 minutes up to 30 minutes. The slider snaps to each step, and the change applies right away.
 - **Start automatically**: how long the Mac must be idle before the slideshow starts, from 1 minute to 1 hour, or **Never**. It applies right away, with no restart.
 - **Play for**: how long the slideshow plays before the Mac's screen saver (or display sleep) takes over, from 5 minutes to 4 hours, or **Until I press Esc**. It counts from when the slideshow started and applies right away.
 - **Categories**: **♥ Favorites** (see [Favorites](#favorites-)), and any mix of Unsplash topics, such as Nature, Animals, Travel and Textures, plus **NASA**: photos from NASA's own Unsplash account (astronauts, planets, rocket launches), with a "More NASA photos" link to it. Photos from all the chosen categories are mixed together from the first photo on, each category taking its turn in a shuffled order. The slideshow switches as soon as you tick a box. With none checked, any photo can show.
+- **Your own categories**: type any word under the categories, such as *lighthouses* or *foxes*, and press **Add**. It's ticked straight away and mixes in like any other category, searched on Unsplash with the same one request per 30 photos. The last 8 you added stay in the list (with a 🔍) to tick or untick later.
+- **Fewer categories to choose from**: click **Edit list** beside Categories, then the red ⊖ next to any category you never use. It leaves the list (and stops showing, if it was ticked), and stays gone the next time you open Settings. **Bring back … removed** puts the Unsplash categories back; your own searches can be added again by typing them. ♥ Favorites always stays. Click **Done editing** to tick boxes again.
 - **Transition**: how one photo gives way to the next: **Cross-fade**, **Fade to Black**, **Slide** (the new photo slides in over the old one), **Push** (the new photo pushes the old one off the screen) or **Zoom** (the new photo settles in from slightly larger). Going back with ← makes Slide and Push come from the left.
 - **Filter**: Original, Ansel Adams (dramatic black and white), Sepia, Moody, Faded Film and Vintage. It applies right away.
+- **Clock**: **Off**, **Time**, or **Time and date**, shown small in the bottom-right corner of every display. It follows the Mac's 12- or 24-hour setting.
 - Esc or Done closes Settings.
 
 ---
