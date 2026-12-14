@@ -63,7 +63,8 @@ The same list is kept in both repos' `ROADMAP.md`. Ranked roughly by how much jo
 - [ ] **Your travels this week** (Both): a gentle tally kept on the device ("this week you visited 23 countries and 4 oceans") with a map of the places seen. Nothing leaves the device.
 
 **Calm: the screen-saver feeling**
-- [ ] **Nature sounds** (Both): optional, quiet loops of rain, forest birds, waves or wind, bundled with the app (no streaming), off by default.
+- [ ] **Nature sounds** (Both; Mac done as part of Zen mode): optional, quiet rain or waves, off by default. The Mac makes them as it plays (no recordings to license). Next: forest birds and wind; the website.
+- [ ] **Zen mode** (Both; Mac done: nature-frames#16; Web to do): calming photos (water, greenery, wide views), a slower pace and calming sound, chosen from research on what soothes people.
 - [ ] **Time of day and seasons** (Both; Web in progress: nature-frames-web#5): sunrise photos in the morning, starry skies and the Moon at night, autumn leaves in October and snow in December. Built from search words the apps already use, so no extra requests.
 - [ ] **Night mode** (Both; Web in progress: nature-frames-web#4): after a chosen hour, dim the photos and pick darker scenes, for a bedside photo frame or an iPad on the kitchen counter.
 - [ ] **Weather in the corner** (Both; Mac done): the temperature and sky now at a place you choose, above the clock, from Open-Meteo (free, no key). Next: the weather *at the photo's location* in the "where in the world" line.

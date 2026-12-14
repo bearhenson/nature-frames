@@ -284,7 +284,7 @@ final class CreditView: NSView {
         linkRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let s = scale
 
-        let selected = Settings.shared.topicSlugs
+        let selected = Settings.shared.activeTopics
         let topicSlug = photo.sourceTopic ?? photo.topicSlugs.first { selected.contains($0) } ?? photo.topicSlugs.first
         let topicTitle = topicSlug.flatMap { TopicStore.shared.title(for: $0) }
 
@@ -465,7 +465,8 @@ final class SlideshowView: NSView {
 
     /// How long the credit stays up on each new photo, and after the mouse stops.
     private let creditSeconds: TimeInterval = 3
-    private let fade: TimeInterval = 2.0
+    /// The change from one photo to the next: slower in Zen mode.
+    private var fade: TimeInterval { Settings.shared.zenMode ? Zen.fadeSeconds : 2.0 }
 
     private let stage = NSView()
     private let photoLayer = CALayer()
@@ -904,7 +905,7 @@ final class SlideshowView: NSView {
     private func scheduleAdvance() {
         guard running, current != nil, !paused, !isFollower, !Bedtime.shared.asleep else { return }
         advanceTimer?.invalidate()
-        let t = Timer(timeInterval: Settings.shared.duration, repeats: false) { [weak self] _ in self?.advance() }
+        let t = Timer(timeInterval: Settings.shared.photoSeconds, repeats: false) { [weak self] _ in self?.advance() }
         RunLoop.main.add(t, forMode: .common)
         advanceTimer = t
     }
@@ -964,7 +965,7 @@ final class SlideshowView: NSView {
         } else {
             // Slow drift: a gentle zoom toward the photo's subject (smart drift),
             // or toward a random point when nothing stands out.
-            let zoom: CGFloat = 1.08
+            let zoom: CGFloat = Settings.shared.zenMode ? 1.05 : 1.08   // gentler in Zen mode
             var dx = CGFloat.random(in: -0.022...0.022) * bounds.width
             var dy = CGFloat.random(in: -0.022...0.022) * bounds.height
             if let focus = item.focus {
@@ -984,7 +985,7 @@ final class SlideshowView: NSView {
         // Across displays: one gentle zoom about the panorama's centre, the
         // same on every screen, so the photo lines up at the seams.
         if panorama != nil { driftEnd = CATransform3DMakeScale(1.05, 1.05, 1) }
-        let length = Settings.shared.duration + fade + 1
+        let length = Settings.shared.photoSeconds + fade + 1
         if paused {
             // Paused (browsing with the arrow keys): the photo holds still
             // until the slideshow resumes.
@@ -1049,6 +1050,7 @@ final class SlideshowView: NSView {
         incoming.opacity = 1
 
         var style = Settings.shared.transition
+        if Settings.shared.zenMode { style = .crossFade }   // Zen mode: always a slow cross-fade
         // Slide and Push move each screen on its own; across displays, fade.
         if panorama != nil && (style == .slide || style == .push) { style = .crossFade }
         switch style {

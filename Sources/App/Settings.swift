@@ -106,6 +106,36 @@ final class Settings {
         set { d.set(newValue, forKey: "Topics"); post(Self.topicsChanged) }
     }
 
+    /// The categories the slideshow plays: Zen mode's calming ones while
+    /// it's on, otherwise the ones chosen in Settings.
+    var activeTopics: [String] { zenMode ? Zen.categories : topicSlugs }
+
+    /// Seconds on each photo as played: in Zen mode, never under 30.
+    var photoSeconds: Double { zenMode ? max(duration, Zen.minimumSeconds) : duration }
+
+    /// Zen mode: calming photos, a slower pace and calming sound.
+    var zenMode: Bool {
+        get { d.bool(forKey: "ZenMode") }
+        set {
+            d.set(newValue, forKey: "ZenMode")
+            post(Zen.changed)
+            post(Self.topicsChanged)   // the feed switches to (or from) the calming photos
+            post(Self.changed)         // and the time on each photo
+        }
+    }
+
+    /// The Zen sound (Ocean waves at first).
+    var zenSound: ZenSound {
+        get { ZenSound(rawValue: d.string(forKey: "ZenSound") ?? "") ?? .ocean }
+        set { d.set(newValue.rawValue, forKey: "ZenSound"); post(Zen.changed) }
+    }
+
+    /// The Zen sound's volume, 0 to 1 (quiet at first).
+    var zenVolume: Double {
+        get { d.object(forKey: "ZenVolume") == nil ? 0.5 : d.double(forKey: "ZenVolume") }
+        set { d.set(newValue, forKey: "ZenVolume"); post(Zen.changed) }
+    }
+
     /// Words the viewer added as their own categories ("lighthouses"), most
     /// recent first. Each is chosen as the category slug "search:<words>".
     var searches: [String] {

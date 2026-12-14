@@ -116,7 +116,7 @@ final class Feed {
     /// The chosen categories, or "" for any photo when none is chosen.
     /// Favorites counts only once it has photos.
     private var categories: [String] {
-        var slugs = Settings.shared.topicSlugs
+        var slugs = Settings.shared.activeTopics
         if Favorites.shared.isEmpty { slugs.removeAll { $0 == Favorites.slug } }
         return slugs.isEmpty ? [""] : slugs
     }
@@ -166,7 +166,7 @@ final class Feed {
         guard Date() < apiPausedUntil else { return nil }
         if replay.isEmpty {
             let recent = Set(seen.suffix(10))
-            replay = PhotoCache.shared.photos(preferring: Settings.shared.topicSlugs)
+            replay = PhotoCache.shared.photos(preferring: Settings.shared.activeTopics)
             replay.removeAll { Hidden.shared.hides($0) }
             if replay.count > recent.count { replay.removeAll { recent.contains($0.id) } }
         }
@@ -217,8 +217,13 @@ final class Feed {
             case .success(let photos):
                 self.status = .ok
                 let waiting = Set(self.pools.values.joined().map(\.id))
-                let fresh = photos.filter {
+                var fresh = photos.filter {
                     !self.seen.contains($0.id) && !waiting.contains($0.id) && !Hidden.shared.hides($0)
+                }
+                // Zen mode: only the calmest of the batch (all of it if none pass).
+                if Zen.categories.contains(cat) {
+                    let calm = fresh.filter(Zen.suits)
+                    if !calm.isEmpty { fresh = calm }
                 }
                 self.pools[cat, default: []] += fresh.shuffled()  // [] marks "answered"
                 self.saveUpcomingSoon()
