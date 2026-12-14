@@ -139,11 +139,13 @@ final class NASA {
         return out.isEmpty ? nil : out
     }
 
-    /// Library pictures of press events rather than of space.
-    private static func isEvent(_ description: String?) -> Bool {
+    /// Library pictures of press events, and maps or charts, rather than of space.
+    private static func isEvent(_ description: String?, title: String) -> Bool {
+        let chart = "\\b(map|chart|graph|diagram|plot)\\b"
+        if title.range(of: chart, options: [.regularExpression, .caseInsensitive]) != nil { return true }
         guard let d = description?.lowercased() else { return false }
         return ["press conference", "news conference", "briefing", "ceremony", "panel discussion"]
-            .contains { d.contains($0) }
+            .contains { d.contains($0) } || d.range(of: "\\bthis (map|chart|graph|diagram|plot)\\b", options: .regularExpression) != nil
     }
 
     /// Generic library keywords: instruments and agencies, not what's in the picture.
@@ -240,7 +242,7 @@ final class NASA {
                           // untitled ones (the title is just the ID) are snapshots.
                           (d["center"] as? String) != "HQ",
                           title.trimmingCharacters(in: .whitespaces) != id,
-                          !Self.isEvent(d["description"] as? String) else { return nil }
+                          !Self.isEvent(d["description"] as? String, title: title) else { return nil }
                     // Asset files are named <id>~orig.jpg, ~large.jpg, ~medium.jpg…
                     // Not every image has a "large" one, so the original comes
                     // first and "large" is the fallback.
