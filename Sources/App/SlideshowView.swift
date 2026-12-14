@@ -294,13 +294,26 @@ final class CreditView: NSView {
                                             font: .systemFont(ofSize: 12 * s, weight: .semibold),
                                             alpha: 0.75, kern: 2.4 * s))
         let title = Style.label(Style.text(photo.title, font: Style.serif(34 * s, .regular)))
-        let byline = Style.label(Style.text("Photo by \(photo.photographer) on Unsplash",
+        let byline = Style.label(Style.text(photo.creditLine,
                                             font: .systemFont(ofSize: 16 * s, weight: .regular), alpha: 0.9))
         stack.addArrangedSubview(kicker)
         stack.addArrangedSubview(title)
         stack.addArrangedSubview(byline)
         stack.setCustomSpacing(10 * s, after: kicker)
         var lastLine: NSView = byline
+        // NASA: a sentence or two on what the picture shows (deep-space
+        // pictures aren't obvious).
+        if let about = photo.aboutText {
+            let l = NSTextField(wrappingLabelWithString: "")
+            l.attributedStringValue = Style.text(about, font: .systemFont(ofSize: 15 * s, weight: .regular), alpha: 0.85)
+            l.maximumNumberOfLines = 3
+            l.lineBreakMode = .byTruncatingTail
+            l.preferredMaxLayoutWidth = 680 * s
+            l.isSelectable = false
+            stack.addArrangedSubview(l)
+            stack.setCustomSpacing(8 * s, after: byline)
+            lastLine = l
+        }
 
         // Where it was taken, opening Google Maps (shown with the credit).
         // With no location given: the viewer can ask for a best guess
@@ -417,11 +430,19 @@ final class CreditView: NSView {
             }
         }
 
-        var links: [(String, URL?)] = [
+        var links: [(String, URL?)] = photo.isNASA ? [
+            ("This image at NASA", URL(string: photo.pageURL)),
+            ("More from \((photo.json["nasa_source"] as? String) ?? "NASA")", URL(string: photo.profileURL)),
+        ] : [
             ("More by \(photo.photographer)", Unsplash.withUTM(photo.profileURL)),
             ("This photo & related images", Unsplash.withUTM(photo.pageURL)),
         ]
-        if let topicSlug, topicTitle != nil {
+        if photo.isNASA {
+            if let wiki = photo.wikipediaURL { links.append(("Learn more on Wikipedia", wiki)) }
+            if topicSlug == NASA.slug, photo.profileURL != NASA.moreURL {
+                links.append((TopicStore.shared.moreTitle(for: NASA.slug), URL(string: NASA.moreURL)))
+            }
+        } else if let topicSlug, topicTitle != nil {
             links.append((TopicStore.shared.moreTitle(for: topicSlug),
                           Unsplash.withUTM(TopicStore.shared.pageURL(for: topicSlug))))
         } else if let search = Self.searchSlug(photo.title) {

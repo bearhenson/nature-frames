@@ -244,7 +244,11 @@ final class Feed {
             self.fill()
         }
 
-        Unsplash.shared.randomPhotos(topic: cat.isEmpty ? nil : cat, done: handle)
+        if cat == NASA.slug {
+            NASA.shared.photos(done: handle)   // NASA's own APIs, not Unsplash's requests
+        } else {
+            Unsplash.shared.randomPhotos(topic: cat.isEmpty ? nil : cat, done: handle)
+        }
     }
 
     private var saveWork: DispatchWorkItem?
@@ -270,8 +274,20 @@ final class Feed {
         loading += 1
         let gen = generation
         let cached = PhotoCache.shared.has(photo.id)
-        let finish: (Data?) -> Void = { [weak self] data in
-            let image: CGImage? = data.flatMap { d in
+        let target = self.target
+        let finish: (Data?) -> Void = { [weak self] downloaded in
+            var data = downloaded
+            var prepared: CGImage?
+            // NASA originals can be huge or square: sized and framed for the
+            // screen once, and that smaller copy is what gets cached.
+            if photo.isNASA, !cached, let d = downloaded {
+                if let (img, jpeg) = NASA.prepare(d, for: photo, target: target) {
+                    prepared = img; data = jpeg
+                } else {
+                    data = nil
+                }
+            }
+            let image: CGImage? = prepared ?? data.flatMap { d in
                 guard let src = CGImageSourceCreateWithData(d as CFData, nil) else { return nil }
                 return CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
             }
@@ -304,6 +320,12 @@ final class Feed {
             // From the cache on disk: no network needed.
             DispatchQueue.global(qos: .userInitiated).async {
                 finish(PhotoCache.shared.imageData(for: photo.id))
+            }
+        } else if let fallback = photo.fallbackImageURL {
+            // NASA: the smaller copy when the main one isn't there.
+            Unsplash.shared.downloadImage(url) { data in
+                if let data { return finish(data) }
+                Unsplash.shared.downloadImage(fallback, done: finish)
             }
         } else {
             Unsplash.shared.downloadImage(url, done: finish)

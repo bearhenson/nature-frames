@@ -33,7 +33,8 @@ enum Saver {
         Unsplash.shared.trackDownload(photo)
         Unsplash.shared.downloadImage(url) { data in
             guard let data else {
-                return DispatchQueue.main.async { done(.failed("Couldn't download the photo from Unsplash.")) }
+                return DispatchQueue.main.async { done(.failed(photo.isNASA ? "Couldn't download the image from NASA."
+                                                          : "Couldn't download the photo from Unsplash.")) }
             }
             // Writing to Downloads can wait on macOS asking for permission
             // the first time, so it happens off the main thread.
@@ -54,6 +55,39 @@ enum Saver {
         }
     }
 
+    /// The note for one of NASA's images: its credit, its page at NASA, and
+    /// NASA's media guidelines (most NASA imagery isn't copyrighted; an
+    /// Astronomy Picture of the Day with a named owner belongs to them).
+    static func nasaNote(_ photo: UPhoto, imageFile: String, date: Date) -> String {
+        func text(_ s: String) -> String {
+            s.replacingOccurrences(of: "[", with: "\\[").replacingOccurrences(of: "]", with: "\\]")
+        }
+        let title = text(photo.title)
+        let source = (photo.json["nasa_source"] as? String) ?? "NASA"
+        let day = DateFormatter.localizedString(from: date, dateStyle: .long, timeStyle: .none)
+        var lines = [
+            "# \(title)", "",
+            "![\(title)](<\(imageFile)>)", "",
+            "Image: \(text(photo.photographer)) · [\(source)](\(photo.profileURL))", "",
+            "- **This image at NASA:** [\(title)](\(photo.pageURL))",
+        ]
+        if let wiki = photo.wikipediaURL {
+            lines.append("- **Learn more:** [Wikipedia](\(wiki.absoluteString))")
+        }
+        if let about = photo.json["description"] as? String, !about.isEmpty {
+            lines += ["", about.trimmingCharacters(in: .whitespacesAndNewlines), ""]
+        }
+        let owned = photo.photographer != "NASA" && (photo.json["nasa_kind"] as? String) == "apod"
+        lines += [
+            owned ? "- **Rights:** © \(text(photo.photographer)). Ask them before using it beyond personal viewing."
+                  : "- **Rights:** NASA images are generally free to use with credit; see [NASA's media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/).",
+            "",
+            "_Saved from Nature Frames on \(day)._",
+            "",
+        ]
+        return lines.joined(separator: "\n")
+    }
+
     /// "a-river-in-a-forest-by-jane-doe-AbC123"
     static func fileBase(_ photo: UPhoto) -> String {
         func slug(_ s: String, max: Int) -> String {
@@ -70,6 +104,7 @@ enum Saver {
 
     /// The Markdown note saved next to the image.
     static func note(_ photo: UPhoto, imageFile: String, date: Date = Date()) -> String {
+        if photo.isNASA { return nasaNote(photo, imageFile: imageFile, date: date) }
         func link(_ s: String) -> String { Unsplash.withUTM(s)?.absoluteString ?? s }
         // Markdown link text can't contain unescaped brackets.
         func text(_ s: String) -> String {

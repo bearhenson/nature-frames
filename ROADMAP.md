@@ -22,7 +22,7 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] "Play for" in Settings: how long before the Mac's screen saver takes over
 - [x] Time on each photo in steps from 10 seconds to 30 minutes
 - [x] Save button: the full-size photo plus a Markdown note of credits and links, in Downloads › Nature Frames
-- [x] NASA category (NASA's own Unsplash account)
+- [x] Two NASA categories: NASA (NASA sites), NASA's own imagery from NASA's APIs (Astronomy Picture of the Day, EPIC's whole Earth, the NASA Image Library), which can't be removed from the list; and NASA (Unsplash), NASA's Unsplash account
 - [x] Best-guess location (Claude Haiku) on request when a photo has none, clearly marked as a guess
 - [x] Smarter guesses: weigh the photographer's home, description, tags and related photos with the image, and show a confidence level
 - [x] Your own categories: any word, searched on Unsplash
@@ -85,7 +85,7 @@ The same list is kept in both repos' `ROADMAP.md`. Ranked roughly by how much jo
 - [ ] **Describe the photo** (Both): read Unsplash's own short description of the photo aloud with VoiceOver, and show it on request, for accessibility.
 
 **Our planet**
-- [ ] **Earth today** (Both): NASA's daily full-disc photo of Earth from space (the EPIC camera) as a category. NASA's API is free; the website's builder would fetch it once a day.
+- [ ] **Earth today** (Both; Mac done, in the NASA category): NASA's daily full-disc photo of Earth from space (the EPIC camera) as a category. NASA's API is free; the website's builder would fetch it once a day.
 - [ ] **Protect what you see** (Both): an optional link under a national park or reserve photo to the group that looks after it. No tracking and no ads.
 
 ## 🔭 Ideas: more photo sources
