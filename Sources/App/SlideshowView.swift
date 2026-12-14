@@ -208,6 +208,18 @@ final class TextLink: NSView {
     override func accessibilityPerformPress() -> Bool { action?(); return true }
 }
 
+/// The weather in the corner: one click target that switches °F and °C.
+final class WeatherCorner: NSStackView {
+    var action: (() -> Void)?
+    override func hitTest(_ point: NSPoint) -> NSView? { !isHidden && frame.contains(point) ? self : nil }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) {
+        if bounds.contains(convert(event.locationInWindow, from: nil)) { action?() }
+    }
+    override func accessibilityPerformPress() -> Bool { action?(); return true }
+}
+
 /// A click anywhere on a view (the little map).
 final class ClickRecognizer: NSClickGestureRecognizer {
     private let handler: () -> Void
@@ -490,7 +502,7 @@ final class SlideshowView: NSView {
     /// The weather (Settings › Weather), just above the clock.
     private let weatherIcon = NSImageView()
     private let weatherLabel = NSTextField(labelWithString: "")
-    private let weatherRow = NSStackView()
+    private let weatherRow = WeatherCorner()
     private let corner = NSStackView()
     /// The big heart that pops up on a double-click (as on Instagram).
     private let heartLayer = CALayer()
@@ -670,6 +682,8 @@ final class SlideshowView: NSView {
         weatherRow.setViews([weatherIcon, weatherLabel], in: .leading)
         weatherRow.spacing = 8 * s
         weatherRow.alignment = .centerY
+        weatherRow.setAccessibilityRole(.button)
+        weatherRow.action = { Settings.shared.fahrenheit.toggle() }  // every display follows
         corner.setViews([weatherRow, clockLabel], in: .top)
         corner.orientation = .vertical
         corner.alignment = .trailing
@@ -1263,7 +1277,7 @@ final class SlideshowView: NSView {
             text.append(Style.text("  " + words, font: .systemFont(ofSize: 15 * s, weight: .medium), alpha: 0.85, kern: 0.3))
         }
         weatherLabel.attributedStringValue = text
-        weatherRow.toolTip = "Weather now in \(now.place), from Open-Meteo.com"
+        weatherRow.toolTip = "Weather now in \(now.place), from Open-Meteo.com. Click for °\(Settings.shared.fahrenheit ? "C" : "F")"
         weatherRow.isHidden = false
     }
 

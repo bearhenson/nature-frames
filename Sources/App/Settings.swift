@@ -178,6 +178,17 @@ final class Settings {
         }
     }
 
+    /// °F or °C for the weather. At first, whichever the Mac uses.
+    var fahrenheit: Bool {
+        get {
+            if d.object(forKey: "Fahrenheit") == nil {
+                return MeasurementFormatter().string(from: Measurement(value: 0, unit: UnitTemperature.celsius)).contains("F")
+            }
+            return d.bool(forKey: "Fahrenheit")
+        }
+        set { d.set(newValue, forKey: "Fahrenheit"); NotificationCenter.default.post(name: Weather.changed, object: nil) }
+    }
+
     var clock: ClockStyle {
         get { ClockStyle(rawValue: d.string(forKey: "Clock") ?? "") ?? .off }
         set { d.set(newValue.rawValue, forKey: "Clock"); post(Self.clockChanged) }

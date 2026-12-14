@@ -134,12 +134,13 @@ final class Weather {
 
     // MARK: Showing it
 
-    /// "48°", in the unit the Mac is set to (Celsius or Fahrenheit).
+    /// "48°F" or "9°C", as chosen in Settings (or by clicking the weather).
     static func temperature(_ celsius: Double) -> String {
-        let f = MeasurementFormatter()
-        f.unitOptions = .temperatureWithoutUnit
-        f.numberFormatter.maximumFractionDigits = 0
-        return f.string(from: Measurement(value: celsius, unit: UnitTemperature.celsius))
+        let f = Settings.shared.fahrenheit
+        let value = f ? celsius * 9 / 5 + 32 : celsius
+        var n = Int(value.rounded())
+        if n == 0 { n = 0 }  // no "-0"
+        return "\(n)°\(f ? "F" : "C")"
     }
 
     /// An SF Symbol and a few words for a WMO weather code.

@@ -34,6 +34,7 @@ final class SettingsPanel: NSVisualEffectView {
     private let weatherControl = NSSegmentedControl(labels: WeatherStyle.allCases.map(\.title),
                                                    trackingMode: .selectOne, target: nil, action: nil)
     private var weatherPlaceRow = NSStackView()
+    private let unitControl = NSSegmentedControl(labels: ["°F", "°C"], trackingMode: .selectOne, target: nil, action: nil)
     private let sleepCheck = NSButton(checkboxWithTitle: "Black screen from", target: nil, action: nil)
     private let sleepFromPicker = NSDatePicker()
     private let sleepUntilPicker = NSDatePicker()
@@ -279,8 +280,20 @@ final class SettingsPanel: NSVisualEffectView {
         weatherControl.action = #selector(weatherChanged)
         weatherControl.segmentDistribution = .fillEqually
         weatherControl.widthAnchor.constraint(equalToConstant: 420 * s).isActive = true
-        stack.addArrangedSubview(weatherControl)
-        stack.setCustomSpacing(10 * s, after: weatherControl)
+        unitControl.selectedSegment = Settings.shared.fahrenheit ? 0 : 1
+        unitControl.target = self
+        unitControl.action = #selector(unitChanged)
+        unitControl.segmentDistribution = .fillEqually
+        unitControl.widthAnchor.constraint(equalToConstant: 100 * s).isActive = true
+        unitControl.toolTip = "Or click the temperature on screen to switch"
+        let styleRow = NSStackView(views: [weatherControl, unitControl])
+        styleRow.spacing = 16 * s
+        stack.addArrangedSubview(styleRow)
+        stack.setCustomSpacing(10 * s, after: styleRow)
+        // Clicking the temperature on screen switches too: keep this in step.
+        NotificationCenter.default.addObserver(forName: Weather.changed, object: nil, queue: .main) { [weak self] _ in
+            self?.unitControl.selectedSegment = Settings.shared.fahrenheit ? 0 : 1
+        }
         weatherField.placeholderString = "Your town or city, such as Portland, Oregon"
         weatherField.font = .systemFont(ofSize: 12.5 * s)
         weatherField.target = self
@@ -570,6 +583,11 @@ final class SettingsPanel: NSVisualEffectView {
             self.weatherControl.selectedSegment = WeatherStyle.allCases.firstIndex(of: Settings.shared.weather) ?? 2
             self.updateWeatherNote()
         }
+    }
+
+    @objc private func unitChanged() {
+        let f = unitControl.selectedSegment == 0
+        if f != Settings.shared.fahrenheit { Settings.shared.fahrenheit = f }
     }
 
     @objc private func weatherChanged() {
