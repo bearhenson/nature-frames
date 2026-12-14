@@ -127,6 +127,7 @@ final class Feed {
     }
 
     private func fill() {
+        guard !Bedtime.shared.asleep else { return }  // no photos overnight
         fetchMore()
         let firstBatchesDue = categories.contains { pools[$0] == nil && fetching.contains($0) }
         if firstBatchesDue && Date() < startMixAt { return }

@@ -159,6 +159,39 @@ final class Settings {
         set { d.set(newValue.rawValue, forKey: "Clock"); post(Self.clockChanged) }
     }
 
+    static let sleepChanged = Notification.Name("NatureFramesSleepChanged")
+
+    /// Sleep overnight: a black screen between `sleepFrom` and `sleepUntil`.
+    /// Also read by the natureframes-idle helper, which doesn't start the
+    /// slideshow then.
+    var sleepOn: Bool {
+        get { d.bool(forKey: "SleepScheduleOn") }
+        set { d.set(newValue, forKey: "SleepScheduleOn"); d.synchronize(); post(Self.sleepChanged) }
+    }
+
+    /// Minutes after midnight (10:00 PM at first).
+    var sleepFrom: Int {
+        get { d.object(forKey: "SleepFrom") == nil ? 22 * 60 : d.integer(forKey: "SleepFrom") }
+        set { d.set(newValue, forKey: "SleepFrom"); d.synchronize(); post(Self.sleepChanged) }
+    }
+
+    /// Minutes after midnight (7:00 AM at first).
+    var sleepUntil: Int {
+        get { d.object(forKey: "SleepUntil") == nil ? 7 * 60 : d.integer(forKey: "SleepUntil") }
+        set { d.set(newValue, forKey: "SleepUntil"); d.synchronize(); post(Self.sleepChanged) }
+    }
+
+    /// True during the sleep hours (when the schedule is on). The times
+    /// may cross midnight (10 PM to 7 AM) or not (1 PM to 3 PM).
+    func isSleepTime(_ date: Date = Date()) -> Bool {
+        guard sleepOn else { return false }
+        let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+        let m = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        let from = sleepFrom, until = sleepUntil
+        if from == until { return false }
+        return from < until ? (m >= from && m < until) : (m >= from || m < until)
+    }
+
     private func post(_ name: Notification.Name) {
         NotificationCenter.default.post(name: name, object: nil)
     }

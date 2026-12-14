@@ -495,6 +495,10 @@ final class SlideshowView: NSView {
     private let badgeText = CATextLayer()
     /// The small "Paused" pill that stays in the top-left corner while paused.
     private let pausedPill = NSView()
+    /// Shown in the middle when the mouse moves during the sleep hours.
+    private let sleepPill = NSView()
+    private let sleepNote = NSTextField(labelWithString: "")
+    private var sleepNoteWork: DispatchWorkItem?
     /// Space pauses the slideshow: no new photos, and the drift stops.
     private var paused = false
     private var driftEnd = CATransform3DIdentity
@@ -684,6 +688,10 @@ final class SlideshowView: NSView {
         pausedPill.alphaValue = 0
         pausedPill.translatesAutoresizingMaskIntoConstraints = false
         addSubview(pausedPill)
+        pill(sleepNote, into: sleepPill)
+        sleepPill.alphaValue = 0
+        sleepPill.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(sleepPill)
 
         NSLayoutConstraint.activate([
             chrome.topAnchor.constraint(equalTo: topAnchor, constant: 28 * s),
@@ -693,6 +701,8 @@ final class SlideshowView: NSView {
             nextButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             pausedPill.topAnchor.constraint(equalTo: topAnchor, constant: 28 * s),
             pausedPill.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32 * s),
+            sleepPill.centerXAnchor.constraint(equalTo: centerXAnchor),
+            sleepPill.centerYAnchor.constraint(equalTo: centerYAnchor),
             chrome.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -32 * s),
             statusLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
             statusLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
@@ -730,6 +740,15 @@ final class SlideshowView: NSView {
         nc.addObserver(forName: Hidden.changed, object: nil, queue: .main) { [weak self] _ in
             self?.dropHidden()
         }
+        nc.addObserver(forName: Bedtime.changed, object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.running else { return }
+            if Bedtime.shared.asleep {
+                self.goToSleep(fade: 4)
+                if !self.isFollower { self.flashSleepNote() }
+            } else {
+                self.wakeUp()
+            }
+        }
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -765,13 +784,14 @@ final class SlideshowView: NSView {
     func start() {
         guard !running else { return }
         running = true
+        if Bedtime.shared.asleep { goToSleep(fade: 0) }
         if isFollower { return }  // the leader brings the photos
         let scale = window?.backingScaleFactor ?? 2
         let size = panorama != nil ? panoramaSize : bounds.size
         feed.target = CGSize(width: size.width * scale, height: size.height * scale)
         updateStatus()
         updateClock()
-        advance()
+        if Bedtime.shared.asleep { flashSleepNote() } else { advance() }
         flashHint()
         // NF_TEST_SAVE=1 shows the controls and presses Save on the first photo (for testing).
         if ProcessInfo.processInfo.environment["NF_TEST_SAVE"] != nil {
@@ -798,7 +818,7 @@ final class SlideshowView: NSView {
     /// with ←), otherwise a new one from the feed.
     private func advance() {
         if let leader { return leader.advance() }
-        guard running else { return }
+        guard running, !Bedtime.shared.asleep else { return }
         if shownIndex < shown.count - 1 {
             shownIndex += 1
             show(shown[shownIndex])
@@ -838,7 +858,7 @@ final class SlideshowView: NSView {
         DispatchQueue.global(qos: .userInitiated).async {
             let image = Filters.apply(filter, to: item.image)
             DispatchQueue.main.async {
-                guard self.running else { return }
+                guard self.running, !Bedtime.shared.asleep else { return }
                 self.present(item, image, backward: backward)
                 self.scheduleAdvance()
             }
@@ -846,7 +866,7 @@ final class SlideshowView: NSView {
     }
 
     private func scheduleAdvance() {
-        guard running, current != nil, !paused, !isFollower else { return }
+        guard running, current != nil, !paused, !isFollower, !Bedtime.shared.asleep else { return }
         advanceTimer?.invalidate()
         let t = Timer(timeInterval: Settings.shared.duration, repeats: false) { [weak self] _ in self?.advance() }
         RunLoop.main.add(t, forMode: .common)
@@ -863,7 +883,7 @@ final class SlideshowView: NSView {
         case .rateLimited: text = current == nil ? "Unsplash's hourly limit is used up. Photos resume shortly." : nil
         }
         statusLabel.attributedStringValue = Style.text(text ?? "", font: .systemFont(ofSize: 18 * s), alpha: 0.85)
-        statusLabel.isHidden = text == nil
+        statusLabel.isHidden = text == nil || Bedtime.shared.asleep
     }
 
     // MARK: Presenting photos
@@ -1183,8 +1203,8 @@ final class SlideshowView: NSView {
         clockTimer?.invalidate()
         clockTimer = nil
         let style = Settings.shared.clock
-        clockLabel.isHidden = style == .off
-        guard style != .off else { return }
+        clockLabel.isHidden = style == .off || Bedtime.shared.asleep
+        guard !clockLabel.isHidden else { return }
         let now = Date()
         let text = NSMutableAttributedString(attributedString:
             Style.text(Self.timeFormat.string(from: now), font: Style.serif(46 * s, .light), alpha: 0.92))
@@ -1201,6 +1221,60 @@ final class SlideshowView: NSView {
         let t = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in self?.updateClock() }
         RunLoop.main.add(t, forMode: .common)
         clockTimer = t
+    }
+
+    // MARK: Sleep schedule
+
+    /// Bedtime: the photo fades to black, the controls and clock go away,
+    /// and no more photos load until the morning (see Bedtime).
+    private func goToSleep(fade seconds: TimeInterval) {
+        advanceTimer?.invalidate()
+        advanceTimer = nil
+        if settingsPanel != nil { toggleSettings() }
+        deactivateControls(force: true, duration: min(seconds, 1.6))
+        clockTimer?.invalidate()
+        clockLabel.isHidden = true
+        statusLabel.isHidden = true
+        setPausedPill(visible: false)
+        let a = CABasicAnimation(keyPath: "opacity")
+        a.fromValue = photoLayer.presentation()?.opacity ?? photoLayer.opacity
+        a.toValue = 0
+        a.duration = max(seconds, 0.01)
+        photoLayer.opacity = 0
+        photoLayer.add(a, forKey: "sleep")
+    }
+
+    /// Morning (or Space): a fresh photo fades in from black.
+    private func wakeUp() {
+        sleepNoteWork?.cancel()
+        sleepPill.alphaValue = 0
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        photoLayer.removeAnimation(forKey: "sleep")
+        front.opacity = 0   // so the new photo comes in from black
+        photoLayer.opacity = 1
+        CATransaction.commit()
+        updateClock()
+        updateStatus()
+        if paused { setPausedPill(visible: true) }
+        guard !isFollower else { return }
+        if shownIndex < shown.count - 1 { shown.removeSubrange((shownIndex + 1)...) }
+        advance()
+    }
+
+    /// While asleep, a move of the mouse or a key says what's going on.
+    private func flashSleepNote() {
+        sleepNote.attributedStringValue = Style.text(
+            "Sleeping until \(Bedtime.shared.wakeTimeText)   ·   Space shows photos now   ·   Esc to exit",
+            font: .systemFont(ofSize: 13 * s, weight: .regular), alpha: 0.85)
+        sleepNoteWork?.cancel()
+        NSAnimationContext.runAnimationGroup { $0.duration = 0.3; sleepPill.animator().alphaValue = 1 }
+        let w = DispatchWorkItem { [weak self] in
+            NSAnimationContext.runAnimationGroup { $0.duration = 1.2; self?.sleepPill.animator().alphaValue = 0 }
+            NSCursor.setHiddenUntilMouseMoves(true)
+        }
+        sleepNoteWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: w)
     }
 
     // MARK: Drift, pause and resume
@@ -1512,6 +1586,7 @@ final class SlideshowView: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) {
+        if Bedtime.shared.asleep { return flashSleepNote() }
         // Just after a click hid the controls, the small wobble of the
         // mouse shouldn't bring them back; a real move does.
         if let p = hiddenByClickAt {
@@ -1525,6 +1600,7 @@ final class SlideshowView: NSView {
     // Only Esc ends the slideshow. A click on the photo (not on a control)
     // shows the controls, or fades them away if they're up.
     override func mouseDown(with event: NSEvent) {
+        if Bedtime.shared.asleep { return flashSleepNote() }
         if settingsPanel != nil { toggleSettings(); return }
         singleClickWork?.cancel()
         if event.clickCount == 2 { favoriteByDoubleClick(); return }
@@ -1547,6 +1623,14 @@ final class SlideshowView: NSView {
     private enum Key { static let esc: UInt16 = 53, left: UInt16 = 123, right: UInt16 = 124, space: UInt16 = 49 }
 
     override func keyDown(with event: NSEvent) {
+        if Bedtime.shared.asleep {
+            switch event.keyCode {
+            case Key.esc: onDismiss?()
+            case Key.space: Bedtime.shared.wakeForNow()
+            default: flashSleepNote()
+            }
+            return
+        }
         if settingsPanel != nil {
             if event.keyCode == Key.esc { toggleSettings() }
             return

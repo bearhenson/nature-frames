@@ -29,6 +29,9 @@ final class SettingsPanel: NSVisualEffectView {
     private let filterControl: NSSegmentedControl
     private let transitionControl: NSSegmentedControl
     private let clockControl: NSSegmentedControl
+    private let sleepCheck = NSButton(checkboxWithTitle: "Black screen from", target: nil, action: nil)
+    private let sleepFromPicker = NSDatePicker()
+    private let sleepUntilPicker = NSDatePicker()
     private let keyField = NSSecureTextField()
     private let keyStatus = NSTextField(labelWithString: "")
     private var applyTopicsWork: DispatchWorkItem?
@@ -257,7 +260,33 @@ final class SettingsPanel: NSVisualEffectView {
         clockControl.segmentDistribution = .fillEqually
         clockControl.widthAnchor.constraint(equalToConstant: 360 * s).isActive = true
         stack.addArrangedSubview(clockControl)
-        stack.setCustomSpacing(22 * s, after: clockControl)
+        stack.setCustomSpacing(20 * s, after: clockControl)
+
+        // Sleep overnight
+        stack.addArrangedSubview(header("Sleep overnight", "no photos load; they come back by themselves"))
+        sleepCheck.target = self
+        sleepCheck.action = #selector(sleepChanged)
+        sleepCheck.state = Settings.shared.sleepOn ? .on : .off
+        sleepCheck.font = .systemFont(ofSize: 12.5 * s)
+        for (picker, minutes) in [(sleepFromPicker, Settings.shared.sleepFrom), (sleepUntilPicker, Settings.shared.sleepUntil)] {
+            picker.datePickerStyle = .textFieldAndStepper
+            picker.datePickerElements = .hourMinute
+            picker.font = .systemFont(ofSize: 12.5 * s)
+            picker.dateValue = Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60,
+                                                     second: 0, of: Date()) ?? Date()
+            picker.target = self
+            picker.action = #selector(sleepChanged)
+        }
+        let toLabel = NSTextField(labelWithString: "to")
+        toLabel.font = .systemFont(ofSize: 12.5 * s)
+        let sleepRow = NSStackView(views: [sleepCheck, sleepFromPicker, toLabel, sleepUntilPicker])
+        sleepRow.spacing = 8 * s
+        sleepRow.alignment = .centerY
+        sleepRow.toolTip = "During these hours the slideshow shows only black and loads nothing, and doesn't start "
+            + "when the Mac is idle. Press Space to see photos anyway."
+        stack.addArrangedSubview(sleepRow)
+        updateSleepPickers()
+        stack.setCustomSpacing(22 * s, after: sleepRow)
         // Several displays
         if NSScreen.screens.count > 1 {
             stack.addArrangedSubview(header("Several displays", "from the next time the slideshow starts"))
@@ -267,8 +296,6 @@ final class SettingsPanel: NSVisualEffectView {
             span.font = .systemFont(ofSize: 12.5 * s)
             stack.addArrangedSubview(span)
             stack.setCustomSpacing(22 * s, after: span)
-        } else {
-            stack.setCustomSpacing(22 * s, after: clockControl)
         }
 
         // Access key (hidden for now)
@@ -471,6 +498,23 @@ final class SettingsPanel: NSVisualEffectView {
     @objc private func clockChanged() {
         let i = clockControl.selectedSegment
         if ClockStyle.allCases.indices.contains(i) { Settings.shared.clock = ClockStyle.allCases[i] }
+    }
+
+    @objc private func sleepChanged() {
+        func minutes(_ p: NSDatePicker) -> Int {
+            let c = Calendar.current.dateComponents([.hour, .minute], from: p.dateValue)
+            return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        }
+        let s = Settings.shared
+        if minutes(sleepFromPicker) != s.sleepFrom { s.sleepFrom = minutes(sleepFromPicker) }
+        if minutes(sleepUntilPicker) != s.sleepUntil { s.sleepUntil = minutes(sleepUntilPicker) }
+        if (sleepCheck.state == .on) != s.sleepOn { s.sleepOn = sleepCheck.state == .on }
+        updateSleepPickers()
+    }
+
+    private func updateSleepPickers() {
+        sleepFromPicker.isEnabled = sleepCheck.state == .on
+        sleepUntilPicker.isEnabled = sleepCheck.state == .on
     }
 
     @objc private func spanChanged(_ sender: NSButton) {

@@ -19,6 +19,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var handOverWork: DispatchWorkItem?
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        // The sleep schedule. A start from the menu-bar button (--now) shows
+        // photos even during the sleep hours.
+        Bedtime.shared.start(awake: CommandLine.arguments.contains("--now"))
         // One feed for all screens, so each screen shows a different photo.
         let feed = Feed()
 

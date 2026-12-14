@@ -16,6 +16,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - **Where it was taken.** When the photographer added a location (about two photos in three), it shows under the credit with a 📍 pin. Click it to open the spot in **Google Maps**.
 - **Where in the world.** When the photo has a map position (most located photos do), a small **satellite map** with a pin sits beside the place name, and a line underneath gives the **local time there**, such as "6:40 AM there · 9 hours ahead". Click the map to open Google Maps. The map comes from Apple Maps and the time from the Mac's own time-zone table, checked with Apple's geocoder now and then; neither uses Unsplash requests.
 - **Starts when the Mac is idle**, after the time you choose in Settings (1½ minutes at first). It stays out of the way when the screen is locked or asleep, when the Mac's own screen saver is running, or while a video is playing.
+- **Sleeps overnight**, if you like (Settings › Sleep overnight, off at first): between the times you choose, such as 10:00 PM to 7:00 AM, the photo fades to black, the controls and clock go away, and no photos load, so no Unsplash requests are used. In the morning a fresh photo fades in by itself. It doesn't start when the Mac is idle during those hours either. Move the mouse to see when it wakes; press **Space** to show photos anyway until the morning, or Esc to exit. The display stays on (black) so the photos can come back; to let the Mac turn the display off overnight instead, choose a **Play for** time rather than "Until I press Esc".
 - **Plays for as long as you choose** (10 minutes at first), then hands over to the Mac's own screen saver, or display sleep if no screen saver is set, and closes when it does. Or keep it playing until you press Esc.
 
 ### Offline and over the limit
@@ -81,6 +82,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - **Transition**: how one photo gives way to the next: **Cross-fade**, **Fade to Black**, **Slide** (the new photo slides in over the old one), **Push** (the new photo pushes the old one off the screen) or **Zoom** (the new photo settles in from slightly larger). Going back with ← makes Slide and Push come from the left.
 - **Filter**: Original, Ansel Adams (dramatic black and white), Sepia, Moody, Faded Film and Vintage. It applies right away.
 - **Clock**: **Off**, **Time**, or **Time and date**, shown small in the bottom-right corner of every display. It follows the Mac's 12- or 24-hour setting.
+- **Sleep overnight**: tick **Black screen from** and pick the times (10:00 PM to 7:00 AM at first). It applies right away. See [The slideshow](#the-slideshow).
 - **Several displays** (only with more than one display): tick it to spread one photo across all of them as a panorama, from the next time the slideshow starts.
 - Esc or Done closes Settings.
 

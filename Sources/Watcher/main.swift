@@ -8,7 +8,8 @@
 // fresh every few seconds. IDLE_SECONDS is used only if that isn't set.
 // 0 means never start automatically.
 //
-// It does not start the slideshow when the screen is locked or asleep,
+// It does not start the slideshow during the sleep hours (Settings › Sleep
+// overnight), when the screen is locked or asleep,
 // while the system screen saver is running, or while another app is keeping
 // the display awake (for example a video that is playing).
 
@@ -35,6 +36,19 @@ var fired = false
         return n.doubleValue
     }
     return fallbackIdleSeconds
+}
+
+/// True during the sleep hours chosen in Settings (as in the app's
+/// `Settings.isSleepTime`).
+@Sendable func isSleepTime() -> Bool {
+    let domain = "local.natureframes" as CFString
+    func value(_ key: String) -> Int? { (CFPreferencesCopyAppValue(key as CFString, domain) as? NSNumber)?.intValue }
+    guard value("SleepScheduleOn") == 1 else { return false }
+    let from = value("SleepFrom") ?? 22 * 60, until = value("SleepUntil") ?? 7 * 60
+    let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
+    let m = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+    if from == until { return false }
+    return from < until ? (m >= from && m < until) : (m >= from || m < until)
 }
 
 @Sendable func secondsIdle() -> Double {
@@ -67,6 +81,7 @@ func tick() {
         return
     }
     guard !fired else { return }
+    if isSleepTime() { return }
     if screenLocked() || CGDisplayIsAsleep(CGMainDisplayID()) != 0 { return }
     if isRunning("com.apple.ScreenSaver.Engine") || isRunning(appBundleID) { fired = true; return }
     if someoneKeepsDisplayAwake() { return }
