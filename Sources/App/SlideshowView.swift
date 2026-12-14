@@ -487,6 +487,11 @@ final class SlideshowView: NSView {
     /// The optional clock in the bottom-right corner (Settings › Clock).
     private let clockLabel = NSTextField(labelWithString: "")
     private var clockTimer: Timer?
+    /// The weather (Settings › Weather), just above the clock.
+    private let weatherIcon = NSImageView()
+    private let weatherLabel = NSTextField(labelWithString: "")
+    private let weatherRow = NSStackView()
+    private let corner = NSStackView()
     /// The big heart that pops up on a double-click (as on Instagram).
     private let heartLayer = CALayer()
     /// The "Paused" / "Resuming" badge in the middle of the screen.
@@ -657,8 +662,20 @@ final class SlideshowView: NSView {
         addSubview(statusLabel)
 
         clockLabel.alignment = .right
-        clockLabel.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(clockLabel)
+        weatherIcon.contentTintColor = NSColor.white.withAlphaComponent(0.92)
+        let iconShadow = NSShadow()
+        iconShadow.shadowColor = NSColor.black.withAlphaComponent(0.55)
+        iconShadow.shadowBlurRadius = 8 * s
+        weatherIcon.shadow = iconShadow
+        weatherRow.setViews([weatherIcon, weatherLabel], in: .leading)
+        weatherRow.spacing = 8 * s
+        weatherRow.alignment = .centerY
+        corner.setViews([weatherRow, clockLabel], in: .top)
+        corner.orientation = .vertical
+        corner.alignment = .trailing
+        corner.spacing = 4 * s
+        corner.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(corner)
 
         // The double-click heart and the pause badge sit above the photo.
         for l in [heartLayer, badgeLayer] {
@@ -707,10 +724,11 @@ final class SlideshowView: NSView {
             statusLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
             statusLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
             statusLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 620 * s),
-            clockLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -64 * s),
-            clockLabel.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -54 * s),
+            corner.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -64 * s),
+            corner.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -54 * s),
         ])
         updateClock()
+        updateWeather()
 
         let nc = NotificationCenter.default
         nc.addObserver(forName: Settings.filterChanged, object: nil, queue: .main) { [weak self] _ in
@@ -739,6 +757,9 @@ final class SlideshowView: NSView {
         }
         nc.addObserver(forName: Hidden.changed, object: nil, queue: .main) { [weak self] _ in
             self?.dropHidden()
+        }
+        nc.addObserver(forName: Weather.changed, object: nil, queue: .main) { [weak self] _ in
+            self?.updateWeather()
         }
         nc.addObserver(forName: Bedtime.changed, object: nil, queue: .main) { [weak self] _ in
             guard let self, self.running else { return }
@@ -1223,6 +1244,26 @@ final class SlideshowView: NSView {
         clockTimer = t
     }
 
+    // MARK: Weather
+
+    /// "☁️ 48° Drizzle", with the place in a tooltip; hidden when the weather
+    /// is off, not known yet, or the slideshow sleeps.
+    private func updateWeather() {
+        guard let now = Weather.shared.current, !Bedtime.shared.asleep else { return weatherRow.isHidden = true }
+        let (symbol, words) = Weather.describe(now.code, isDay: now.isDay)
+        weatherIcon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: words)?
+            .withSymbolConfiguration(.init(pointSize: 22 * s, weight: .regular))
+        let text = NSMutableAttributedString(attributedString:
+            Style.text(Weather.temperature(now.celsius), font: Style.serif(30 * s, .light), alpha: 0.92))
+        if !words.isEmpty {
+            text.append(Style.text("  " + words, font: .systemFont(ofSize: 15 * s, weight: .medium), alpha: 0.85, kern: 0.3))
+        }
+        weatherLabel.attributedStringValue = text
+        weatherRow.toolTip = "Weather now in \(now.place), from Open-Meteo.com"
+        weatherRow.setAccessibilityLabel("Weather in \(now.place): \(Weather.temperature(now.celsius)), \(words)")
+        weatherRow.isHidden = false
+    }
+
     // MARK: Sleep schedule
 
     /// Bedtime: the photo fades to black, the controls and clock go away,
@@ -1234,6 +1275,7 @@ final class SlideshowView: NSView {
         deactivateControls(force: true, duration: min(seconds, 1.6))
         clockTimer?.invalidate()
         clockLabel.isHidden = true
+        weatherRow.isHidden = true
         statusLabel.isHidden = true
         setPausedPill(visible: false)
         let a = CABasicAnimation(keyPath: "opacity")
@@ -1255,6 +1297,8 @@ final class SlideshowView: NSView {
         photoLayer.opacity = 1
         CATransaction.commit()
         updateClock()
+        Weather.shared.refresh()
+        updateWeather()
         updateStatus()
         if paused { setPausedPill(visible: true) }
         guard !isFollower else { return }
