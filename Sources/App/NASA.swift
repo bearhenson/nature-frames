@@ -152,9 +152,10 @@ final class NASA {
 
     private func library(_ done: @escaping (Result<[UPhoto], UnsplashError>) -> Void) {
         let q = Self.searches.randomElement()!
-        // A random page of 50, among those the search has (the first page
-        // until its size is known; the library returns at most 100 pages).
-        let pages = max(1, min((searchSizes[q] ?? 50) / 50, 20))
+        // A random page of 50 among the first few the search has (the first
+        // until its size is known): the best matches come first, and deep
+        // pages drift into event photos.
+        let pages = max(1, min((searchSizes[q] ?? 50) / 50, 5))
         var c = URLComponents(string: "https://images-api.nasa.gov/search")!
         c.queryItems = [URLQueryItem(name: "q", value: q),
                         URLQueryItem(name: "media_type", value: "image"),
@@ -172,8 +173,10 @@ final class NASA {
                           let id = d["nasa_id"] as? String, let title = d["title"] as? String,
                           let href = (item["links"] as? [[String: Any]])?.first?["href"] as? String,
                           href.hasSuffix(".jpg"), let tilde = href.lastIndex(of: "~"),
-                          // Headquarters' photos are mostly events and people.
-                          (d["center"] as? String) != "HQ" else { return nil }
+                          // Headquarters' photos are mostly events and people, and
+                          // untitled ones (the title is just the ID) are snapshots.
+                          (d["center"] as? String) != "HQ",
+                          title.trimmingCharacters(in: .whitespaces) != id else { return nil }
                     // Asset files are named <id>~orig.jpg, ~large.jpg, ~medium.jpg…
                     // Not every image has a "large" one, so the original comes
                     // first and "large" is the fallback.
