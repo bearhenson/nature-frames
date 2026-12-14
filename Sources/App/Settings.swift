@@ -159,6 +159,13 @@ final class Settings {
         set { d.set(newValue.rawValue, forKey: "Clock"); post(Self.clockChanged) }
     }
 
+    /// The Nature Frames button in the menu bar (shown by the
+    /// natureframes-idle helper, which re-reads this every few seconds).
+    var menuBarIcon: Bool {
+        get { d.object(forKey: "MenuBarIcon") == nil ? true : d.bool(forKey: "MenuBarIcon") }
+        set { d.set(newValue, forKey: "MenuBarIcon"); d.synchronize() }
+    }
+
     static let sleepChanged = Notification.Name("NatureFramesSleepChanged")
 
     /// Sleep overnight: a black screen between `sleepFrom` and `sleepUntil`.

@@ -819,7 +819,8 @@ final class SlideshowView: NSView {
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.saveCurrent() }
         }
         // NF_OPEN_SETTINGS=1 opens Settings at launch (for testing and screenshots).
-        if ProcessInfo.processInfo.environment["NF_OPEN_SETTINGS"] != nil {
+        // The menu-bar button's Settings… does the same (--settings).
+        if ProcessInfo.processInfo.environment["NF_OPEN_SETTINGS"] != nil || CommandLine.arguments.contains("--settings") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
                 self?.activateControls()
                 if self?.settingsPanel == nil { self?.toggleSettings() }

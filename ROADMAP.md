@@ -44,6 +44,7 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] Double-click a photo to favorite it, with an Instagram-style heart
 - [x] Favorite a photo (♥) and a "Favorites only" slideshow
 - [ ] Arrow keys on every display at once, not only the one in front
+- [x] A menu-bar button (⛰) with Start Slideshow and Settings
 - [x] Previous and next buttons (‹ ›) on screen with the other controls
 - [x] Click the photo to fade the controls away
 - [x] Remove categories you don't use from the list in Settings (Edit list), remembered

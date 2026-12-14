@@ -172,7 +172,12 @@ final class SettingsPanel: NSVisualEffectView {
         timing.alignment = .top
         timing.spacing = 20 * s
         stack.addArrangedSubview(timing)
-        stack.setCustomSpacing(20 * s, after: timing)
+        let menuBarCheck = NSButton(checkboxWithTitle: "Nature Frames button in the menu bar, to start the slideshow any time",
+                                    target: self, action: #selector(menuBarChanged(_:)))
+        menuBarCheck.state = Settings.shared.menuBarIcon ? .on : .off
+        menuBarCheck.font = .systemFont(ofSize: 12.5 * s)
+        stack.addArrangedSubview(menuBarCheck)
+        stack.setCustomSpacing(20 * s, after: menuBarCheck)
 
         // Categories
         editTopicsButton.target = self
@@ -571,6 +576,10 @@ final class SettingsPanel: NSVisualEffectView {
     private func updateSleepPickers() {
         sleepFromPicker.isEnabled = sleepCheck.state == .on
         sleepUntilPicker.isEnabled = sleepCheck.state == .on
+    }
+
+    @objc private func menuBarChanged(_ sender: NSButton) {
+        Settings.shared.menuBarIcon = sender.state == .on
     }
 
     @objc private func spanChanged(_ sender: NSButton) {

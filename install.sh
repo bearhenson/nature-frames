@@ -2,7 +2,8 @@
 # Builds and installs Nature Frames:
 #   /Applications/Nature Frames.app        full-screen slideshow streamed from Unsplash
 #   ~/Library/LaunchAgents/local.natureframes.idle.plist
-#                                          opens the app after IDLE seconds idle
+#                                          opens the app after IDLE seconds idle,
+#                                          and shows the menu-bar button
 #
 # Usage: ./install.sh [IDLE_SECONDS]     (0 = don't start on idle)
 #   With no number, the idle time already chosen in Settings is kept
@@ -53,7 +54,7 @@ mkdir -p "$(dirname "$AGENT")"
   </array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
-  <key>ProcessType</key><string>Background</string>
+  <key>ProcessType</key><string>Interactive</string>
 </dict></plist>
 PLIST
 launchctl bootstrap "gui/$(id -u)" "$AGENT"
