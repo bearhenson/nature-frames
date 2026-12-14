@@ -42,7 +42,8 @@ final class PillButton: NSView {
     private var icon: NSImageView?
     private let size: CGFloat
 
-    init(title: String? = nil, symbol: String? = nil, size: CGFloat, accessibility: String) {
+    /// `arrow` adds ↗ after a title, for links that open the browser.
+    init(title: String? = nil, symbol: String? = nil, size: CGFloat, accessibility: String, arrow: Bool = true) {
         round = title == nil
         self.size = size
         super.init(frame: .zero)
@@ -53,7 +54,7 @@ final class PillButton: NSView {
 
         let content: NSView
         if let title {
-            content = Style.label(Style.text(title + "  ↗", font: .systemFont(ofSize: size, weight: .medium)))
+            content = Style.label(Style.text(arrow ? title + "  ↗" : title, font: .systemFont(ofSize: size, weight: .medium)))
         } else {
             let iv = NSImageView()
             let cfg = NSImage.SymbolConfiguration(pointSize: size * 1.25, weight: .medium)
@@ -466,6 +467,10 @@ final class SlideshowView: NSView {
     private let heartButton: PillButton
     /// Pause / Play, for those who don't know about the Space bar.
     private let pauseButton: PillButton
+    /// "Not for me" (👎): offers to hide this photo, or every photo by its
+    /// photographer, for good (see Hidden).
+    private let notForMeButton: PillButton
+    private let notForMeChoices = NSStackView()
     /// Previous and next photo, at the left and right edges while the
     /// controls are up (the same as ← and →).
     private let prevButton: PillButton
@@ -541,6 +546,7 @@ final class SlideshowView: NSView {
                                 accessibility: "Save this photo to Downloads")
         heartButton = PillButton(symbol: "heart", size: 14 * s, accessibility: "Add to Favorites")
         pauseButton = PillButton(symbol: "pause.fill", size: 14 * s, accessibility: "Pause")
+        notForMeButton = PillButton(symbol: "hand.thumbsdown", size: 14 * s, accessibility: "Not for me")
         prevButton = PillButton(symbol: "chevron.left", size: 17 * s, accessibility: "Previous photo")
         nextButton = PillButton(symbol: "chevron.right", size: 17 * s, accessibility: "Next photo")
         super.init(frame: frame)
@@ -617,6 +623,14 @@ final class SlideshowView: NSView {
         chrome.addArrangedSubview(saveRow)
         chrome.addArrangedSubview(heartButton)
         chrome.addArrangedSubview(pauseButton)
+        notForMeButton.action = { [weak self] in self?.toggleNotForMe() }
+        notForMeButton.toolTip = "Not for me: hide this photo or photographer for good"
+        notForMeChoices.spacing = 8 * s
+        notForMeChoices.isHidden = true
+        let notForMeRow = NSStackView(views: [notForMeChoices, notForMeButton])
+        notForMeRow.spacing = 12 * s
+        notForMeRow.alignment = .centerY
+        chrome.addArrangedSubview(notForMeRow)
         chrome.alphaValue = 0
         chrome.translatesAutoresizingMaskIntoConstraints = false
         addSubview(chrome)
@@ -712,6 +726,9 @@ final class SlideshowView: NSView {
         }
         nc.addObserver(forName: Favorites.changed, object: nil, queue: .main) { [weak self] _ in
             self?.updateHeart()
+        }
+        nc.addObserver(forName: Hidden.changed, object: nil, queue: .main) { [weak self] _ in
+            self?.dropHidden()
         }
     }
 
@@ -1125,6 +1142,7 @@ final class SlideshowView: NSView {
         }
         hideControlsWork?.cancel()
         controlsActive = false
+        notForMeChoices.isHidden = true
         setOverlay(visible: false, duration: duration)
         credit.setLinksVisible(false, duration: duration)
         NSAnimationContext.runAnimationGroup { ctx in
@@ -1379,6 +1397,51 @@ final class SlideshowView: NSView {
         let on = Favorites.shared.toggle(photo)
         let n = Favorites.shared.count
         showSaveNote(on ? "Added to Favorites · \(n) \(n == 1 ? "photo" : "photos")" : "Removed from Favorites", for: 3)
+    }
+
+    // MARK: Not for me
+
+    /// The 👎 button: shows (or hides) the two choices beside it.
+    private func toggleNotForMe() {
+        guard let photo = current?.photo else { return }
+        activateControls()
+        if !notForMeChoices.isHidden { notForMeChoices.isHidden = true; return }
+        notForMeChoices.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        let photoChoice = PillButton(title: "Hide this photo", size: 12 * s,
+                                     accessibility: "Never show this photo again", arrow: false)
+        photoChoice.action = { [weak self] in
+            self?.notForMeChoices.isHidden = true
+            self?.showSaveNote("Hidden: you won't see this photo again", for: 4)
+            Hidden.shared.hide(photo: photo)
+        }
+        notForMeChoices.addArrangedSubview(photoChoice)
+        if !photo.username.isEmpty {
+            let byChoice = PillButton(title: "Hide all by \(photo.photographer)", size: 12 * s,
+                                      accessibility: "Never show photos by \(photo.photographer) again", arrow: false)
+            byChoice.action = { [weak self] in
+                self?.notForMeChoices.isHidden = true
+                self?.showSaveNote("Hidden: no more photos by \(photo.photographer)", for: 4)
+                Hidden.shared.hide(photographerOf: photo)
+            }
+            notForMeChoices.addArrangedSubview(byChoice)
+        }
+        notForMeChoices.isHidden = false
+    }
+
+    /// Something was hidden: forget it in the ← → history, and move on if
+    /// it's the photo on screen (on every display).
+    private func dropHidden() {
+        guard !isFollower, running else { return }
+        let hidden = Hidden.shared
+        let currentHidden = current.map { hidden.hides($0.photo) } ?? false
+        let currentID = current?.photo.id
+        shown.removeAll { hidden.hides($0.photo) }
+        if currentHidden {
+            shownIndex = shown.count - 1
+            advance()
+        } else {
+            shownIndex = shown.lastIndex { $0.photo.id == currentID } ?? shown.count - 1
+        }
     }
 
     /// The heart is filled in when the photo on screen is a favorite.

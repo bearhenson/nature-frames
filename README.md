@@ -40,6 +40,12 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
   - **More of this category** opens the Unsplash topic, such as Nature or Animals.
   Clicking a link opens it in your default browser and closes the slideshow.
 
+### Not for me (👎)
+- **The 👎 button** (below the Pause button) is the opposite of ♥. Click it and two choices appear beside it: **Hide this photo**, or **Hide all by** the photographer. Pick one and the slideshow moves straight on to the next photo, on every display.
+- Hidden photos and photographers never come back: not from Unsplash, not from the offline cache, not from Favorites (hiding a favorite also takes it out of Favorites), and not when going back with ←.
+- Only the photo's ID or the photographer's Unsplash username is kept, in the app's preferences on your Mac. It costs no Unsplash requests.
+- Changed your mind? Settings shows how many photos and photographers are hidden (hover to see the names), with a **Show them again** button.
+
 ### Best-guess locations
 - About 4 in 10 Unsplash photos come with no location. For those, the credit offers **"Guess where this was taken"**. Click it and Nature Frames asks Claude (Anthropic's AI, using the small, fast Haiku model) to work out where it was taken.
 - **It weighs several clues, not just the picture.** Besides the photo itself, Claude gets its title and description, its tags and collections, where the photographer says they're based, and up to 12 related photos on Unsplash (their titles, descriptions and photographers, marking any by the same photographer). A landmark it recognises or the photographer's own words count most; where the photographer lives counts least, since people travel.

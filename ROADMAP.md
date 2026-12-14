@@ -48,6 +48,7 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] Click the photo to fade the controls away
 - [x] Remove categories you don't use from the list in Settings (Edit list), remembered
 - [x] Optional clock or date in a corner
+- [x] "Not for me" (👎): hide a photo or a photographer for good, with "Show them again" in Settings
 
 ## 🌙 Milestone 3: A real screen saver
 - [ ] Revisit the `.saver` version in `saver-legacy/` so it can be picked in System Settings → Screen Saver, streaming from Unsplash like the app

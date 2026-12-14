@@ -24,6 +24,8 @@ final class SettingsPanel: NSVisualEffectView {
     private var topicChecks: [(slug: String, button: NSButton)] = []
     private let searchField = NSTextField()
     private let favoritesNote = NSTextField(labelWithString: "")
+    private let hiddenNote = NSTextField(labelWithString: "")
+    private let unhideButton = NSButton(title: "Show them again", target: nil, action: nil)
     private let filterControl: NSSegmentedControl
     private let transitionControl: NSSegmentedControl
     private let clockControl: NSSegmentedControl
@@ -194,9 +196,21 @@ final class SettingsPanel: NSVisualEffectView {
         importButton.toolTip = "Adds the Favorites from a file exported by the website or another Mac"
         favoritesNote.font = .systemFont(ofSize: 11.5 * s)
         favoritesNote.textColor = .secondaryLabelColor
-        let favRow = NSStackView(views: [exportButton, importButton, favoritesNote])
+        favoritesNote.lineBreakMode = .byTruncatingMiddle
+        favoritesNote.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        // "Not for me": what's hidden, and a way to bring it back.
+        unhideButton.target = self
+        unhideButton.action = #selector(unhide)
+        unhideButton.bezelStyle = .rounded
+        unhideButton.controlSize = .small
+        unhideButton.toolTip = "Photos and photographers you hid with 👎 can show again"
+        hiddenNote.font = .systemFont(ofSize: 11.5 * s)
+        hiddenNote.textColor = .secondaryLabelColor
+        updateHidden()
+        let favRow = NSStackView(views: [exportButton, importButton, favoritesNote, NSView(), hiddenNote, unhideButton])
         favRow.spacing = 8 * s
         favRow.alignment = .centerY
+        favRow.widthAnchor.constraint(equalToConstant: 600 * s).isActive = true
         stack.addArrangedSubview(favRow)
         stack.setCustomSpacing(20 * s, after: favRow)
 
@@ -464,6 +478,22 @@ final class SettingsPanel: NSVisualEffectView {
     }
 
     @objc private func done() { onClose?() }
+
+    private func updateHidden() {
+        let empty = Hidden.shared.isEmpty
+        hiddenNote.stringValue = empty ? "" : "👎 " + Hidden.shared.summary
+        if !empty {
+            let names = Hidden.shared.photographers.values.sorted()
+            hiddenNote.toolTip = names.isEmpty ? nil : "Photographers hidden: " + names.joined(separator: ", ")
+        }
+        hiddenNote.isHidden = empty
+        unhideButton.isHidden = empty
+    }
+
+    @objc private func unhide() {
+        Hidden.shared.clear()
+        updateHidden()
+    }
 
     /// Adds the words in the search field as a category, ticked, and shows
     /// photos for it right away. The last 8 searches stay in the list.
