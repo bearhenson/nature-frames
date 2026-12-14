@@ -3,7 +3,7 @@
 Pick something, open a GitHub Issue for it, and build it with Claude.
 
 ## ✅ Milestone 0: Slideshow app (done)
-- [x] Full-screen slideshow on every display, streamed from Unsplash (nothing stored on the Mac)
+- [x] Full-screen slideshow on every display, streamed from Unsplash (only a small cache on the Mac)
 - [x] Slow drift and cross-fade between photos
 - [x] Credit shows for about 3 seconds, then fades; the mouse brings it back with links
 - [x] Links to the photographer, the photo and its category on Unsplash
@@ -25,6 +25,13 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] NASA category (NASA's own Unsplash account)
 - [x] Best-guess location (Claude Haiku) on request when a photo has none, clearly marked as a guess
 - [x] Smarter guesses: weigh the photographer's home, description, tags and related photos with the image, and show a confidence level
+- [x] Your own categories: any word, searched on Unsplash
+- [x] On-screen Pause / Play button
+- [x] Wide photos pan across portrait displays
+- [x] Smart drift toward the photo's subject (Apple Vision, on the Mac)
+- [x] Where in the world: a small satellite map and the local time there
+- [x] One photo across every display, as a panorama
+- [x] Export and import Favorites, to move them to the website or another Mac
 
 ## 🎯 Milestone 1: Easier to share
 - [ ] Apply for Unsplash **production** access (higher rate limit) once the app is ready to share
@@ -80,9 +87,9 @@ The same section is kept in both repos' `ROADMAP.md` (`bearhenson/nature-frames`
 **Shared already:** the same 21 categories (Unsplash's featured topics plus a few extras and NASA), mixed in a shuffled turn; the same transitions, filters and time-on-photo steps; credit with photographer, photo, category and Google Maps links; ← → through the last 12 photos; Space or an on-screen button to pause; ♥ Favorites (double-click, ♥ button or L; a Favorites category); download with a Markdown credits note; an optional clock; an offline fallback of the last 100 photos.
 
 **Different on purpose:**
-- Mac only: starts when the Mac is idle, "Play for" hand-over to the screen saver, one photo per display, best-guess locations (they spend the owner's Anthropic credit, so never on the public site), and your own search categories (on the website each visitor's searches would need their own Unsplash requests).
+- Mac only: starts when the Mac is idle, "Play for" hand-over to the screen saver, one photo per display or one panorama across them all, smart drift (Apple Vision), best-guess locations (they spend the owner's Anthropic credit, so never on the public site), and your own search categories (on the website each visitor's searches would need their own Unsplash requests).
 - Web only: touch gestures, Home Screen app, full screen with F, keep-the-screen-awake timer.
-- Favorites are kept per device (the Mac app, and each browser), not synced.
+- Favorites are kept per device (the Mac app, and each browser), not synced; export a file on one and import it on the other to move them.
 - The Mac reads Unsplash's featured topics live (refreshed weekly); the website's list is fixed in `scripts/build-catalogue.mjs`. They match today; if Unsplash changes its featured topics, update the website's list to match.
 
 **Gaps to close:**
@@ -94,4 +101,4 @@ The same section is kept in both repos' `ROADMAP.md` (`bearhenson/nature-frames`
 - [x] Same category list (they match; see above)
 
 ## 💡 Ideas parking lot
-- Search for any word as a category ("lighthouses", "foxes")
+- ~~Search for any word as a category ("lighthouses", "foxes")~~ Done on the Mac (Your own categories)
