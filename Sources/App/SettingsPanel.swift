@@ -541,7 +541,8 @@ final class SettingsPanel: NSVisualEffectView {
 
     private func updateWeatherNote() {
         let place = Weather.shared.place
-        weatherNote.stringValue = place.map { "Weather for \($0.name)" } ?? "Type a town or city first"
+        weatherNote.stringValue = place.map { "Weather for \($0.name)" } ?? "Type your town or city, then press Show"
+        weatherNote.textColor = place == nil ? .systemOrange : .secondaryLabelColor
         weatherNote.toolTip = place?.name
         weatherPlaceRow.isHidden = Settings.shared.weather == .off
         // Picked Temperature with no place yet: ask for one.
@@ -553,18 +554,20 @@ final class SettingsPanel: NSVisualEffectView {
         let text = weatherField.stringValue.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else { return }
         weatherNote.stringValue = "Looking for \(text)…"
+        // Saved even if Settings closes before the answer comes.
         Weather.find(text) { [weak self] place in
+            if let place {
+                Weather.shared.place = place
+                if Settings.shared.weather == .off { Settings.shared.weather = .temperatureAndSky }
+            }
             guard let self else { return }
-            guard let place else {
+            guard place != nil else {
                 self.weatherNote.stringValue = "Couldn't find \(text). Try a nearby city."
+                self.weatherNote.textColor = .systemOrange
                 return
             }
             self.weatherField.stringValue = ""
-            Weather.shared.place = place
-            if Settings.shared.weather == .off {
-                Settings.shared.weather = .temperatureAndSky
-                self.weatherControl.selectedSegment = WeatherStyle.allCases.firstIndex(of: .temperatureAndSky) ?? 2
-            }
+            self.weatherControl.selectedSegment = WeatherStyle.allCases.firstIndex(of: Settings.shared.weather) ?? 2
             self.updateWeatherNote()
         }
     }
@@ -726,6 +729,8 @@ final class SettingsPanel: NSVisualEffectView {
 
     /// Runs when the panel closes: applies anything still waiting.
     func commit() {
+        // A town typed but not yet looked up (Done pressed before Show).
+        if !weatherField.stringValue.trimmingCharacters(in: .whitespaces).isEmpty { setWeatherPlace() }
         let newKey = keyField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         if !newKey.isEmpty { Unsplash.saveKey(newKey) }
         if applyTopics() { return }

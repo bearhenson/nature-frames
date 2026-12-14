@@ -171,7 +171,11 @@ final class Settings {
     /// Shown or not, and how much. The place is kept when it's Off.
     var weather: WeatherStyle {
         get { WeatherStyle(rawValue: d.string(forKey: "Weather") ?? "") ?? .off }
-        set { d.set(newValue.rawValue, forKey: "Weather"); NotificationCenter.default.post(name: Weather.changed, object: nil) }
+        set {
+            d.set(newValue.rawValue, forKey: "Weather")
+            NotificationCenter.default.post(name: Weather.changed, object: nil)
+            Weather.shared.refresh()
+        }
     }
 
     var clock: ClockStyle {
