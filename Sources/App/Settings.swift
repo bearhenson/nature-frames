@@ -46,6 +46,20 @@ enum ClockStyle: String, CaseIterable {
     }
 }
 
+/// Optional weather above the clock (Settings › Weather), for the place
+/// typed in Settings.
+enum WeatherStyle: String, CaseIterable {
+    case off, temperature, temperatureAndSky
+
+    var title: String {
+        switch self {
+        case .off: return "Off"
+        case .temperature: return "Temperature"
+        case .temperatureAndSky: return "Temperature and sky"
+        }
+    }
+}
+
 final class Settings {
     static let shared = Settings()
     static let changed = Notification.Name("NatureFramesSettingsChanged")
@@ -154,9 +168,70 @@ final class Settings {
         set { d.set(newValue.rawValue, forKey: "Filter"); post(Self.filterChanged) }
     }
 
+    /// Shown or not, and how much. The place is kept when it's Off.
+    var weather: WeatherStyle {
+        get { WeatherStyle(rawValue: d.string(forKey: "Weather") ?? "") ?? .off }
+        set {
+            d.set(newValue.rawValue, forKey: "Weather")
+            NotificationCenter.default.post(name: Weather.changed, object: nil)
+            Weather.shared.refresh()
+        }
+    }
+
+    /// °F or °C for the weather. At first, whichever the Mac uses.
+    var fahrenheit: Bool {
+        get {
+            if d.object(forKey: "Fahrenheit") == nil {
+                return MeasurementFormatter().string(from: Measurement(value: 0, unit: UnitTemperature.celsius)).contains("F")
+            }
+            return d.bool(forKey: "Fahrenheit")
+        }
+        set { d.set(newValue, forKey: "Fahrenheit"); NotificationCenter.default.post(name: Weather.changed, object: nil) }
+    }
+
     var clock: ClockStyle {
         get { ClockStyle(rawValue: d.string(forKey: "Clock") ?? "") ?? .off }
         set { d.set(newValue.rawValue, forKey: "Clock"); post(Self.clockChanged) }
+    }
+
+    /// The Nature Frames button in the menu bar (shown by the
+    /// natureframes-idle helper, which re-reads this every few seconds).
+    var menuBarIcon: Bool {
+        get { d.object(forKey: "MenuBarIcon") == nil ? true : d.bool(forKey: "MenuBarIcon") }
+        set { d.set(newValue, forKey: "MenuBarIcon"); d.synchronize() }
+    }
+
+    static let sleepChanged = Notification.Name("NatureFramesSleepChanged")
+
+    /// Sleep overnight: a black screen between `sleepFrom` and `sleepUntil`.
+    /// Also read by the natureframes-idle helper, which doesn't start the
+    /// slideshow then.
+    var sleepOn: Bool {
+        get { d.bool(forKey: "SleepScheduleOn") }
+        set { d.set(newValue, forKey: "SleepScheduleOn"); d.synchronize(); post(Self.sleepChanged) }
+    }
+
+    /// Minutes after midnight (10:00 PM at first).
+    var sleepFrom: Int {
+        get { d.object(forKey: "SleepFrom") == nil ? 22 * 60 : d.integer(forKey: "SleepFrom") }
+        set { d.set(newValue, forKey: "SleepFrom"); d.synchronize(); post(Self.sleepChanged) }
+    }
+
+    /// Minutes after midnight (7:00 AM at first).
+    var sleepUntil: Int {
+        get { d.object(forKey: "SleepUntil") == nil ? 7 * 60 : d.integer(forKey: "SleepUntil") }
+        set { d.set(newValue, forKey: "SleepUntil"); d.synchronize(); post(Self.sleepChanged) }
+    }
+
+    /// True during the sleep hours (when the schedule is on). The times
+    /// may cross midnight (10 PM to 7 AM) or not (1 PM to 3 PM).
+    func isSleepTime(_ date: Date = Date()) -> Bool {
+        guard sleepOn else { return false }
+        let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+        let m = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        let from = sleepFrom, until = sleepUntil
+        if from == until { return false }
+        return from < until ? (m >= from && m < until) : (m >= from || m < until)
     }
 
     private func post(_ name: Notification.Name) {

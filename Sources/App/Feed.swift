@@ -54,7 +54,9 @@ final class Feed {
         // Start with the photos left over from last time, so opening the
         // slideshow doesn't cost API requests until they run low.
         let saved = PhotoCache.shared.loadUpcoming()
-        for cat in categories { if let p = saved[cat], !p.isEmpty { pools[cat] = p } }
+        for cat in categories {
+            if let p = saved[cat]?.filter({ !Hidden.shared.hides($0) }), !p.isEmpty { pools[cat] = p }
+        }
         waitForAllCategories()
         NotificationCenter.default.addObserver(forName: Settings.topicsChanged, object: nil, queue: .main) {
             [weak self] _ in self?.reset()
@@ -63,6 +65,20 @@ final class Feed {
         NotificationCenter.default.addObserver(forName: Favorites.changed, object: nil, queue: .main) {
             [weak self] _ in self?.pools[Favorites.slug] = nil
         }
+        // "Not for me": drop the hidden photos (or photographer) from
+        // everything waiting to be shown.
+        NotificationCenter.default.addObserver(forName: Hidden.changed, object: nil, queue: .main) {
+            [weak self] _ in self?.dropHidden()
+        }
+    }
+
+    private func dropHidden() {
+        let hidden = Hidden.shared
+        for (cat, pool) in pools { pools[cat] = pool.filter { !hidden.hides($0) } }
+        replay.removeAll { hidden.hides($0) }
+        ready.removeAll { hidden.hides($0.photo) }
+        saveUpcomingSoon()
+        fill()
     }
 
     /// Start over with the current topics (keeps the photo on screen).
@@ -111,6 +127,7 @@ final class Feed {
     }
 
     private func fill() {
+        guard !Bedtime.shared.asleep else { return }  // no photos overnight
         fetchMore()
         let firstBatchesDue = categories.contains { pools[$0] == nil && fetching.contains($0) }
         if firstBatchesDue && Date() < startMixAt { return }
@@ -150,6 +167,7 @@ final class Feed {
         if replay.isEmpty {
             let recent = Set(seen.suffix(10))
             replay = PhotoCache.shared.photos(preferring: Settings.shared.topicSlugs)
+            replay.removeAll { Hidden.shared.hides($0) }
             if replay.count > recent.count { replay.removeAll { recent.contains($0.id) } }
         }
         return replay.isEmpty ? nil : replay.removeFirst()
@@ -162,7 +180,7 @@ final class Feed {
     /// a copy in the cache on disk.
     private func nextFavorite() -> UPhoto? {
         if pools[Favorites.slug]?.isEmpty ?? true {
-            let all = Favorites.shared.photos().shuffled()
+            let all = Favorites.shared.photos().filter { !Hidden.shared.hides($0) }.shuffled()
             let recent = Set(seen.suffix(20))
             let fresh = all.filter { !recent.contains($0.id) }
             pools[Favorites.slug] = fresh.isEmpty ? all : fresh
@@ -199,7 +217,9 @@ final class Feed {
             case .success(let photos):
                 self.status = .ok
                 let waiting = Set(self.pools.values.joined().map(\.id))
-                let fresh = photos.filter { !self.seen.contains($0.id) && !waiting.contains($0.id) }
+                let fresh = photos.filter {
+                    !self.seen.contains($0.id) && !waiting.contains($0.id) && !Hidden.shared.hides($0)
+                }
                 self.pools[cat, default: []] += fresh.shuffled()  // [] marks "answered"
                 self.saveUpcomingSoon()
                 if fresh.isEmpty { self.pauseAPI(for: 30) }

@@ -42,7 +42,8 @@ final class PillButton: NSView {
     private var icon: NSImageView?
     private let size: CGFloat
 
-    init(title: String? = nil, symbol: String? = nil, size: CGFloat, accessibility: String) {
+    /// `arrow` adds ↗ after a title, for links that open the browser.
+    init(title: String? = nil, symbol: String? = nil, size: CGFloat, accessibility: String, arrow: Bool = true) {
         round = title == nil
         self.size = size
         super.init(frame: .zero)
@@ -53,7 +54,7 @@ final class PillButton: NSView {
 
         let content: NSView
         if let title {
-            content = Style.label(Style.text(title + "  ↗", font: .systemFont(ofSize: size, weight: .medium)))
+            content = Style.label(Style.text(arrow ? title + "  ↗" : title, font: .systemFont(ofSize: size, weight: .medium)))
         } else {
             let iv = NSImageView()
             let cfg = NSImage.SymbolConfiguration(pointSize: size * 1.25, weight: .medium)
@@ -200,6 +201,18 @@ final class TextLink: NSView {
     override func mouseEntered(with event: NSEvent) { setHover(true) }
     override func mouseExited(with event: NSEvent) { setHover(false) }
     override func cursorUpdate(with event: NSEvent) { NSCursor.pointingHand.set() }
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) {
+        if bounds.contains(convert(event.locationInWindow, from: nil)) { action?() }
+    }
+    override func accessibilityPerformPress() -> Bool { action?(); return true }
+}
+
+/// The weather in the corner: one click target that switches °F and °C.
+final class WeatherCorner: NSStackView {
+    var action: (() -> Void)?
+    override func hitTest(_ point: NSPoint) -> NSView? { !isHidden && frame.contains(point) ? self : nil }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
     override func mouseDown(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) {
         if bounds.contains(convert(event.locationInWindow, from: nil)) { action?() }
@@ -466,6 +479,10 @@ final class SlideshowView: NSView {
     private let heartButton: PillButton
     /// Pause / Play, for those who don't know about the Space bar.
     private let pauseButton: PillButton
+    /// "Not for me" (👎): offers to hide this photo, or every photo by its
+    /// photographer, for good (see Hidden).
+    private let notForMeButton: PillButton
+    private let notForMeChoices = NSStackView()
     /// Previous and next photo, at the left and right edges while the
     /// controls are up (the same as ← and →).
     private let prevButton: PillButton
@@ -482,6 +499,11 @@ final class SlideshowView: NSView {
     /// The optional clock in the bottom-right corner (Settings › Clock).
     private let clockLabel = NSTextField(labelWithString: "")
     private var clockTimer: Timer?
+    /// The weather (Settings › Weather), just above the clock.
+    private let weatherIcon = NSImageView()
+    private let weatherLabel = NSTextField(labelWithString: "")
+    private let weatherRow = WeatherCorner()
+    private let corner = NSStackView()
     /// The big heart that pops up on a double-click (as on Instagram).
     private let heartLayer = CALayer()
     /// The "Paused" / "Resuming" badge in the middle of the screen.
@@ -490,6 +512,10 @@ final class SlideshowView: NSView {
     private let badgeText = CATextLayer()
     /// The small "Paused" pill that stays in the top-left corner while paused.
     private let pausedPill = NSView()
+    /// Shown in the middle when the mouse moves during the sleep hours.
+    private let sleepPill = NSView()
+    private let sleepNote = NSTextField(labelWithString: "")
+    private var sleepNoteWork: DispatchWorkItem?
     /// Space pauses the slideshow: no new photos, and the drift stops.
     private var paused = false
     private var driftEnd = CATransform3DIdentity
@@ -541,6 +567,7 @@ final class SlideshowView: NSView {
                                 accessibility: "Save this photo to Downloads")
         heartButton = PillButton(symbol: "heart", size: 14 * s, accessibility: "Add to Favorites")
         pauseButton = PillButton(symbol: "pause.fill", size: 14 * s, accessibility: "Pause")
+        notForMeButton = PillButton(symbol: "hand.thumbsdown", size: 14 * s, accessibility: "Not for me")
         prevButton = PillButton(symbol: "chevron.left", size: 17 * s, accessibility: "Previous photo")
         nextButton = PillButton(symbol: "chevron.right", size: 17 * s, accessibility: "Next photo")
         super.init(frame: frame)
@@ -617,6 +644,14 @@ final class SlideshowView: NSView {
         chrome.addArrangedSubview(saveRow)
         chrome.addArrangedSubview(heartButton)
         chrome.addArrangedSubview(pauseButton)
+        notForMeButton.action = { [weak self] in self?.toggleNotForMe() }
+        notForMeButton.toolTip = "Not for me: hide this photo or photographer for good"
+        notForMeChoices.spacing = 8 * s
+        notForMeChoices.isHidden = true
+        let notForMeRow = NSStackView(views: [notForMeChoices, notForMeButton])
+        notForMeRow.spacing = 12 * s
+        notForMeRow.alignment = .centerY
+        chrome.addArrangedSubview(notForMeRow)
         chrome.alphaValue = 0
         chrome.translatesAutoresizingMaskIntoConstraints = false
         addSubview(chrome)
@@ -639,8 +674,22 @@ final class SlideshowView: NSView {
         addSubview(statusLabel)
 
         clockLabel.alignment = .right
-        clockLabel.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(clockLabel)
+        weatherIcon.contentTintColor = NSColor.white.withAlphaComponent(0.92)
+        let iconShadow = NSShadow()
+        iconShadow.shadowColor = NSColor.black.withAlphaComponent(0.55)
+        iconShadow.shadowBlurRadius = 8 * s
+        weatherIcon.shadow = iconShadow
+        weatherRow.setViews([weatherIcon, weatherLabel], in: .leading)
+        weatherRow.spacing = 8 * s
+        weatherRow.alignment = .centerY
+        weatherRow.setAccessibilityRole(.button)
+        weatherRow.action = { Settings.shared.fahrenheit.toggle() }  // every display follows
+        corner.setViews([weatherRow, clockLabel], in: .top)
+        corner.orientation = .vertical
+        corner.alignment = .trailing
+        corner.spacing = 4 * s
+        corner.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(corner)
 
         // The double-click heart and the pause badge sit above the photo.
         for l in [heartLayer, badgeLayer] {
@@ -670,6 +719,10 @@ final class SlideshowView: NSView {
         pausedPill.alphaValue = 0
         pausedPill.translatesAutoresizingMaskIntoConstraints = false
         addSubview(pausedPill)
+        pill(sleepNote, into: sleepPill)
+        sleepPill.alphaValue = 0
+        sleepPill.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(sleepPill)
 
         NSLayoutConstraint.activate([
             chrome.topAnchor.constraint(equalTo: topAnchor, constant: 28 * s),
@@ -679,14 +732,17 @@ final class SlideshowView: NSView {
             nextButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             pausedPill.topAnchor.constraint(equalTo: topAnchor, constant: 28 * s),
             pausedPill.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32 * s),
+            sleepPill.centerXAnchor.constraint(equalTo: centerXAnchor),
+            sleepPill.centerYAnchor.constraint(equalTo: centerYAnchor),
             chrome.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -32 * s),
             statusLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
             statusLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
             statusLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 620 * s),
-            clockLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -64 * s),
-            clockLabel.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -54 * s),
+            corner.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -64 * s),
+            corner.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -54 * s),
         ])
         updateClock()
+        updateWeather()
 
         let nc = NotificationCenter.default
         nc.addObserver(forName: Settings.filterChanged, object: nil, queue: .main) { [weak self] _ in
@@ -712,6 +768,21 @@ final class SlideshowView: NSView {
         }
         nc.addObserver(forName: Favorites.changed, object: nil, queue: .main) { [weak self] _ in
             self?.updateHeart()
+        }
+        nc.addObserver(forName: Hidden.changed, object: nil, queue: .main) { [weak self] _ in
+            self?.dropHidden()
+        }
+        nc.addObserver(forName: Weather.changed, object: nil, queue: .main) { [weak self] _ in
+            self?.updateWeather()
+        }
+        nc.addObserver(forName: Bedtime.changed, object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.running else { return }
+            if Bedtime.shared.asleep {
+                self.goToSleep(fade: 4)
+                if !self.isFollower { self.flashSleepNote() }
+            } else {
+                self.wakeUp()
+            }
         }
     }
 
@@ -748,20 +819,22 @@ final class SlideshowView: NSView {
     func start() {
         guard !running else { return }
         running = true
+        if Bedtime.shared.asleep { goToSleep(fade: 0) }
         if isFollower { return }  // the leader brings the photos
         let scale = window?.backingScaleFactor ?? 2
         let size = panorama != nil ? panoramaSize : bounds.size
         feed.target = CGSize(width: size.width * scale, height: size.height * scale)
         updateStatus()
         updateClock()
-        advance()
+        if Bedtime.shared.asleep { flashSleepNote() } else { advance() }
         flashHint()
         // NF_TEST_SAVE=1 shows the controls and presses Save on the first photo (for testing).
         if ProcessInfo.processInfo.environment["NF_TEST_SAVE"] != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.saveCurrent() }
         }
         // NF_OPEN_SETTINGS=1 opens Settings at launch (for testing and screenshots).
-        if ProcessInfo.processInfo.environment["NF_OPEN_SETTINGS"] != nil {
+        // The menu-bar button's Settings… does the same (--settings).
+        if ProcessInfo.processInfo.environment["NF_OPEN_SETTINGS"] != nil || CommandLine.arguments.contains("--settings") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
                 self?.activateControls()
                 if self?.settingsPanel == nil { self?.toggleSettings() }
@@ -781,7 +854,7 @@ final class SlideshowView: NSView {
     /// with ←), otherwise a new one from the feed.
     private func advance() {
         if let leader { return leader.advance() }
-        guard running else { return }
+        guard running, !Bedtime.shared.asleep else { return }
         if shownIndex < shown.count - 1 {
             shownIndex += 1
             show(shown[shownIndex])
@@ -821,7 +894,7 @@ final class SlideshowView: NSView {
         DispatchQueue.global(qos: .userInitiated).async {
             let image = Filters.apply(filter, to: item.image)
             DispatchQueue.main.async {
-                guard self.running else { return }
+                guard self.running, !Bedtime.shared.asleep else { return }
                 self.present(item, image, backward: backward)
                 self.scheduleAdvance()
             }
@@ -829,7 +902,7 @@ final class SlideshowView: NSView {
     }
 
     private func scheduleAdvance() {
-        guard running, current != nil, !paused, !isFollower else { return }
+        guard running, current != nil, !paused, !isFollower, !Bedtime.shared.asleep else { return }
         advanceTimer?.invalidate()
         let t = Timer(timeInterval: Settings.shared.duration, repeats: false) { [weak self] _ in self?.advance() }
         RunLoop.main.add(t, forMode: .common)
@@ -846,7 +919,7 @@ final class SlideshowView: NSView {
         case .rateLimited: text = current == nil ? "Unsplash's hourly limit is used up. Photos resume shortly." : nil
         }
         statusLabel.attributedStringValue = Style.text(text ?? "", font: .systemFont(ofSize: 18 * s), alpha: 0.85)
-        statusLabel.isHidden = text == nil
+        statusLabel.isHidden = text == nil || Bedtime.shared.asleep
     }
 
     // MARK: Presenting photos
@@ -1125,6 +1198,7 @@ final class SlideshowView: NSView {
         }
         hideControlsWork?.cancel()
         controlsActive = false
+        notForMeChoices.isHidden = true
         setOverlay(visible: false, duration: duration)
         credit.setLinksVisible(false, duration: duration)
         NSAnimationContext.runAnimationGroup { ctx in
@@ -1165,8 +1239,8 @@ final class SlideshowView: NSView {
         clockTimer?.invalidate()
         clockTimer = nil
         let style = Settings.shared.clock
-        clockLabel.isHidden = style == .off
-        guard style != .off else { return }
+        clockLabel.isHidden = style == .off || Bedtime.shared.asleep
+        guard !clockLabel.isHidden else { return }
         let now = Date()
         let text = NSMutableAttributedString(attributedString:
             Style.text(Self.timeFormat.string(from: now), font: Style.serif(46 * s, .light), alpha: 0.92))
@@ -1183,6 +1257,85 @@ final class SlideshowView: NSView {
         let t = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in self?.updateClock() }
         RunLoop.main.add(t, forMode: .common)
         clockTimer = t
+    }
+
+    // MARK: Weather
+
+    /// "☁️ 48° Drizzle", with the place in a tooltip; hidden when the weather
+    /// is off, not known yet, or the slideshow sleeps.
+    private func updateWeather() {
+        let style = Settings.shared.weather
+        guard style != .off, let now = Weather.shared.current, !Bedtime.shared.asleep else { return weatherRow.isHidden = true }
+        var (symbol, words) = Weather.describe(now.code, isDay: now.isDay)
+        weatherRow.setAccessibilityLabel("Weather in \(now.place): \(Weather.temperature(now.celsius)), \(words)")
+        if style == .temperature { words = "" }
+        weatherIcon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: words)?
+            .withSymbolConfiguration(.init(pointSize: 22 * s, weight: .regular))
+        let text = NSMutableAttributedString(attributedString:
+            Style.text(Weather.temperature(now.celsius), font: Style.serif(30 * s, .light), alpha: 0.92))
+        if !words.isEmpty {
+            text.append(Style.text("  " + words, font: .systemFont(ofSize: 15 * s, weight: .medium), alpha: 0.85, kern: 0.3))
+        }
+        weatherLabel.attributedStringValue = text
+        weatherRow.toolTip = "Weather now in \(now.place), from Open-Meteo.com. Click for °\(Settings.shared.fahrenheit ? "C" : "F")"
+        weatherRow.isHidden = false
+    }
+
+    // MARK: Sleep schedule
+
+    /// Bedtime: the photo fades to black, the controls and clock go away,
+    /// and no more photos load until the morning (see Bedtime).
+    private func goToSleep(fade seconds: TimeInterval) {
+        advanceTimer?.invalidate()
+        advanceTimer = nil
+        if settingsPanel != nil { toggleSettings() }
+        deactivateControls(force: true, duration: min(seconds, 1.6))
+        clockTimer?.invalidate()
+        clockLabel.isHidden = true
+        weatherRow.isHidden = true
+        statusLabel.isHidden = true
+        setPausedPill(visible: false)
+        let a = CABasicAnimation(keyPath: "opacity")
+        a.fromValue = photoLayer.presentation()?.opacity ?? photoLayer.opacity
+        a.toValue = 0
+        a.duration = max(seconds, 0.01)
+        photoLayer.opacity = 0
+        photoLayer.add(a, forKey: "sleep")
+    }
+
+    /// Morning (or Space): a fresh photo fades in from black.
+    private func wakeUp() {
+        sleepNoteWork?.cancel()
+        sleepPill.alphaValue = 0
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        photoLayer.removeAnimation(forKey: "sleep")
+        front.opacity = 0   // so the new photo comes in from black
+        photoLayer.opacity = 1
+        CATransaction.commit()
+        updateClock()
+        Weather.shared.refresh()
+        updateWeather()
+        updateStatus()
+        if paused { setPausedPill(visible: true) }
+        guard !isFollower else { return }
+        if shownIndex < shown.count - 1 { shown.removeSubrange((shownIndex + 1)...) }
+        advance()
+    }
+
+    /// While asleep, a move of the mouse or a key says what's going on.
+    private func flashSleepNote() {
+        sleepNote.attributedStringValue = Style.text(
+            "Sleeping until \(Bedtime.shared.wakeTimeText)   ·   Space shows photos now   ·   Esc to exit",
+            font: .systemFont(ofSize: 13 * s, weight: .regular), alpha: 0.85)
+        sleepNoteWork?.cancel()
+        NSAnimationContext.runAnimationGroup { $0.duration = 0.3; sleepPill.animator().alphaValue = 1 }
+        let w = DispatchWorkItem { [weak self] in
+            NSAnimationContext.runAnimationGroup { $0.duration = 1.2; self?.sleepPill.animator().alphaValue = 0 }
+            NSCursor.setHiddenUntilMouseMoves(true)
+        }
+        sleepNoteWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: w)
     }
 
     // MARK: Drift, pause and resume
@@ -1381,6 +1534,51 @@ final class SlideshowView: NSView {
         showSaveNote(on ? "Added to Favorites · \(n) \(n == 1 ? "photo" : "photos")" : "Removed from Favorites", for: 3)
     }
 
+    // MARK: Not for me
+
+    /// The 👎 button: shows (or hides) the two choices beside it.
+    private func toggleNotForMe() {
+        guard let photo = current?.photo else { return }
+        activateControls()
+        if !notForMeChoices.isHidden { notForMeChoices.isHidden = true; return }
+        notForMeChoices.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        let photoChoice = PillButton(title: "Hide this photo", size: 12 * s,
+                                     accessibility: "Never show this photo again", arrow: false)
+        photoChoice.action = { [weak self] in
+            self?.notForMeChoices.isHidden = true
+            self?.showSaveNote("Hidden: you won't see this photo again", for: 4)
+            Hidden.shared.hide(photo: photo)
+        }
+        notForMeChoices.addArrangedSubview(photoChoice)
+        if !photo.username.isEmpty {
+            let byChoice = PillButton(title: "Hide all by \(photo.photographer)", size: 12 * s,
+                                      accessibility: "Never show photos by \(photo.photographer) again", arrow: false)
+            byChoice.action = { [weak self] in
+                self?.notForMeChoices.isHidden = true
+                self?.showSaveNote("Hidden: no more photos by \(photo.photographer)", for: 4)
+                Hidden.shared.hide(photographerOf: photo)
+            }
+            notForMeChoices.addArrangedSubview(byChoice)
+        }
+        notForMeChoices.isHidden = false
+    }
+
+    /// Something was hidden: forget it in the ← → history, and move on if
+    /// it's the photo on screen (on every display).
+    private func dropHidden() {
+        guard !isFollower, running else { return }
+        let hidden = Hidden.shared
+        let currentHidden = current.map { hidden.hides($0.photo) } ?? false
+        let currentID = current?.photo.id
+        shown.removeAll { hidden.hides($0.photo) }
+        if currentHidden {
+            shownIndex = shown.count - 1
+            advance()
+        } else {
+            shownIndex = shown.lastIndex { $0.photo.id == currentID } ?? shown.count - 1
+        }
+    }
+
     /// The heart is filled in when the photo on screen is a favorite.
     private func updateHeart() {
         let on = current.map { Favorites.shared.contains($0.photo.id) } ?? false
@@ -1449,6 +1647,7 @@ final class SlideshowView: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) {
+        if Bedtime.shared.asleep { return flashSleepNote() }
         // Just after a click hid the controls, the small wobble of the
         // mouse shouldn't bring them back; a real move does.
         if let p = hiddenByClickAt {
@@ -1462,6 +1661,7 @@ final class SlideshowView: NSView {
     // Only Esc ends the slideshow. A click on the photo (not on a control)
     // shows the controls, or fades them away if they're up.
     override func mouseDown(with event: NSEvent) {
+        if Bedtime.shared.asleep { return flashSleepNote() }
         if settingsPanel != nil { toggleSettings(); return }
         singleClickWork?.cancel()
         if event.clickCount == 2 { favoriteByDoubleClick(); return }
@@ -1484,6 +1684,14 @@ final class SlideshowView: NSView {
     private enum Key { static let esc: UInt16 = 53, left: UInt16 = 123, right: UInt16 = 124, space: UInt16 = 49 }
 
     override func keyDown(with event: NSEvent) {
+        if Bedtime.shared.asleep {
+            switch event.keyCode {
+            case Key.esc: onDismiss?()
+            case Key.space: Bedtime.shared.wakeForNow()
+            default: flashSleepNote()
+            }
+            return
+        }
         if settingsPanel != nil {
             if event.keyCode == Key.esc { toggleSettings() }
             return

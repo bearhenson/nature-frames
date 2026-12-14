@@ -44,10 +44,12 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] Double-click a photo to favorite it, with an Instagram-style heart
 - [x] Favorite a photo (♥) and a "Favorites only" slideshow
 - [ ] Arrow keys on every display at once, not only the one in front
+- [x] A menu-bar button (⛰) with Start Slideshow and Settings
 - [x] Previous and next buttons (‹ ›) on screen with the other controls
 - [x] Click the photo to fade the controls away
 - [x] Remove categories you don't use from the list in Settings (Edit list), remembered
 - [x] Optional clock or date in a corner
+- [x] "Not for me" (👎): hide a photo or a photographer for good, with "Show them again" in Settings
 
 ## 🌙 Milestone 3: A real screen saver
 - [ ] Revisit the `.saver` version in `saver-legacy/` so it can be picked in System Settings → Screen Saver, streaming from Unsplash like the app
@@ -64,6 +66,8 @@ The same list is kept in both repos' `ROADMAP.md`. Ranked roughly by how much jo
 - [ ] **Nature sounds** (Both): optional, quiet loops of rain, forest birds, waves or wind, bundled with the app (no streaming), off by default.
 - [ ] **Time of day and seasons** (Both; Web in progress: nature-frames-web#5): sunrise photos in the morning, starry skies and the Moon at night, autumn leaves in October and snow in December. Built from search words the apps already use, so no extra requests.
 - [ ] **Night mode** (Both; Web in progress: nature-frames-web#4): after a chosen hour, dim the photos and pick darker scenes, for a bedside photo frame or an iPad on the kitchen counter.
+- [ ] **Weather in the corner** (Both; Mac done): the temperature and sky now at a place you choose, above the clock, from Open-Meteo (free, no key). Next: the weather *at the photo's location* in the "where in the world" line.
+- [ ] **Sleep schedule** (Both; Mac done): a black screen and no photo requests between chosen hours, then photos again in the morning, like Aura and Meural frames. Space shows photos anyway.
 - [x] **Smart drift** (Mac; done: nature-frames#8): drift and zoom toward the subject (the bird, the peak) using Apple's on-device Vision, instead of a random point.
 
 **Beauty: better ways to see the photos**

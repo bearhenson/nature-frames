@@ -15,7 +15,10 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - **The photo comes first.** The title and photographer credit show for about 3 seconds, then fade away.
 - **Where it was taken.** When the photographer added a location (about two photos in three), it shows under the credit with a 📍 pin. Click it to open the spot in **Google Maps**.
 - **Where in the world.** When the photo has a map position (most located photos do), a small **satellite map** with a pin sits beside the place name, and a line underneath gives the **local time there**, such as "6:40 AM there · 9 hours ahead". Click the map to open Google Maps. The map comes from Apple Maps and the time from the Mac's own time-zone table, checked with Apple's geocoder now and then; neither uses Unsplash requests.
+- **Start it any time from the menu bar.** A small mountain button (⛰) sits in the Mac's menu bar. Its menu has **Start Slideshow**, **Settings…** (starts the slideshow with Settings open), a line saying when it will start by itself, and **Hide This Button**. A start from the menu bar shows photos even during the sleep hours. To bring a hidden button back, tick it in Settings.
 - **Starts when the Mac is idle**, after the time you choose in Settings (1½ minutes at first). It stays out of the way when the screen is locked or asleep, when the Mac's own screen saver is running, or while a video is playing.
+- **Weather in the corner**, if you like (Settings › Weather, off at first): choose Temperature or Temperature and sky, type your town or city, and the weather now (such as "☁️ 48°F Drizzle") shows in the bottom-right corner of every display, just above the clock. Hover over it to see which place it's for. **Click it to switch between °F and °C** on every display; the choice is remembered. The weather comes from [Open-Meteo](https://open-meteo.com/), which is free and needs no key or account, so it never touches the Unsplash limit; it's checked at most every 30 minutes (and kept between starts), and not at all while the slideshow sleeps. Only the place you typed is sent, to find it on the map.
+- **Sleeps overnight**, if you like (Settings › Sleep overnight, off at first): between the times you choose, such as 10:00 PM to 7:00 AM, the photo fades to black, the controls and clock go away, and no photos load, so no Unsplash requests are used. In the morning a fresh photo fades in by itself. It doesn't start when the Mac is idle during those hours either. Move the mouse to see when it wakes; press **Space** to show photos anyway until the morning, or Esc to exit. The display stays on (black) so the photos can come back; to let the Mac turn the display off overnight instead, choose a **Play for** time rather than "Until I press Esc".
 - **Plays for as long as you choose** (10 minutes at first), then hands over to the Mac's own screen saver, or display sleep if no screen saver is set, and closes when it does. Or keep it playing until you press Esc.
 
 ### Offline and over the limit
@@ -39,6 +42,12 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
   - **This photo & related images** opens the photo's Unsplash page.
   - **More of this category** opens the Unsplash topic, such as Nature or Animals.
   Clicking a link opens it in your default browser and closes the slideshow.
+
+### Not for me (👎)
+- **The 👎 button** (below the Pause button) is the opposite of ♥. Click it and two choices appear beside it: **Hide this photo**, or **Hide all by** the photographer. Pick one and the slideshow moves straight on to the next photo, on every display.
+- Hidden photos and photographers never come back: not from Unsplash, not from the offline cache, not from Favorites (hiding a favorite also takes it out of Favorites), and not when going back with ←.
+- Only the photo's ID or the photographer's Unsplash username is kept, in the app's preferences on your Mac. It costs no Unsplash requests.
+- Changed your mind? Settings shows how many photos and photographers are hidden (hover to see the names), with a **Show them again** button.
 
 ### Best-guess locations
 - About 4 in 10 Unsplash photos come with no location. For those, the credit offers **"Guess where this was taken"**. Click it and Nature Frames asks Claude (Anthropic's AI, using the small, fast Haiku model) to work out where it was taken.
@@ -68,6 +77,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 ### Settings (the ⚙︎ gear, top right)
 - **Time on each photo**: 10, 15 or 20 seconds, then every 30 seconds up to 5 minutes, every minute up to 10 minutes, and every 5 minutes up to 30 minutes. The slider snaps to each step, and the change applies right away.
 - **Start automatically**: how long the Mac must be idle before the slideshow starts, from 1 minute to 1 hour, or **Never**. It applies right away, with no restart.
+- **Menu-bar button**: tick or untick the Nature Frames button in the menu bar. It appears or goes within a few seconds.
 - **Play for**: how long the slideshow plays before the Mac's screen saver (or display sleep) takes over, from 5 minutes to 4 hours, or **Until I press Esc**. It counts from when the slideshow started and applies right away.
 - **Categories**: **♥ Favorites** (see [Favorites](#favorites-)), and any mix of Unsplash topics, such as Nature, Animals, Travel and Textures, plus **NASA**: photos from NASA's own Unsplash account (astronauts, planets, rocket launches), with a "More NASA photos" link to it. Photos from all the chosen categories are mixed together from the first photo on, each category taking its turn in a shuffled order. The slideshow switches as soon as you tick a box. With none checked, any photo can show.
 - **Your own categories**: type any word under the categories, such as *lighthouses* or *foxes*, and press **Add**. It's ticked straight away and mixes in like any other category, searched on Unsplash with the same one request per 30 photos. The last 8 you added stay in the list (with a 🔍) to tick or untick later.
@@ -75,6 +85,8 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - **Transition**: how one photo gives way to the next: **Cross-fade**, **Fade to Black**, **Slide** (the new photo slides in over the old one), **Push** (the new photo pushes the old one off the screen) or **Zoom** (the new photo settles in from slightly larger). Going back with ← makes Slide and Push come from the left.
 - **Filter**: Original, Ansel Adams (dramatic black and white), Sepia, Moody, Faded Film and Vintage. It applies right away.
 - **Clock**: **Off**, **Time**, or **Time and date**, shown small in the bottom-right corner of every display. It follows the Mac's 12- or 24-hour setting.
+- **Weather**: **Off**, **Temperature** (such as "48°F"), or **Temperature and sky** (such as "48°F Drizzle"), above the clock on every display, like the Clock choice. Below it, type a town or city (add the state or country after a comma to pick between places with the same name, such as *Portland, Maine*) and press **Show**. Switching to Off keeps the place for next time. Beside it, **°F / °C** picks the unit (at first, whichever the Mac uses); clicking the temperature on screen switches it too. See [The slideshow](#the-slideshow).
+- **Sleep overnight**: tick **Black screen from** and pick the times (10:00 PM to 7:00 AM at first). It applies right away. See [The slideshow](#the-slideshow).
 - **Several displays** (only with more than one display): tick it to spread one photo across all of them as a panorama, from the next time the slideshow starts.
 - Esc or Done closes Settings.
 

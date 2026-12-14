@@ -24,9 +24,20 @@ final class SettingsPanel: NSVisualEffectView {
     private var topicChecks: [(slug: String, button: NSButton)] = []
     private let searchField = NSTextField()
     private let favoritesNote = NSTextField(labelWithString: "")
+    private let hiddenNote = NSTextField(labelWithString: "")
+    private let unhideButton = NSButton(title: "Show them again", target: nil, action: nil)
     private let filterControl: NSSegmentedControl
     private let transitionControl: NSSegmentedControl
     private let clockControl: NSSegmentedControl
+    private let weatherField = NSTextField()
+    private let weatherNote = NSTextField(labelWithString: "")
+    private let weatherControl = NSSegmentedControl(labels: WeatherStyle.allCases.map(\.title),
+                                                   trackingMode: .selectOne, target: nil, action: nil)
+    private var weatherPlaceRow = NSStackView()
+    private let unitControl = NSSegmentedControl(labels: ["°F", "°C"], trackingMode: .selectOne, target: nil, action: nil)
+    private let sleepCheck = NSButton(checkboxWithTitle: "Black screen from", target: nil, action: nil)
+    private let sleepFromPicker = NSDatePicker()
+    private let sleepUntilPicker = NSDatePicker()
     private let keyField = NSSecureTextField()
     private let keyStatus = NSTextField(labelWithString: "")
     private var applyTopicsWork: DispatchWorkItem?
@@ -164,7 +175,12 @@ final class SettingsPanel: NSVisualEffectView {
         timing.alignment = .top
         timing.spacing = 20 * s
         stack.addArrangedSubview(timing)
-        stack.setCustomSpacing(20 * s, after: timing)
+        let menuBarCheck = NSButton(checkboxWithTitle: "Nature Frames button in the menu bar, to start the slideshow any time",
+                                    target: self, action: #selector(menuBarChanged(_:)))
+        menuBarCheck.state = Settings.shared.menuBarIcon ? .on : .off
+        menuBarCheck.font = .systemFont(ofSize: 12.5 * s)
+        stack.addArrangedSubview(menuBarCheck)
+        stack.setCustomSpacing(20 * s, after: menuBarCheck)
 
         // Categories
         editTopicsButton.target = self
@@ -194,9 +210,21 @@ final class SettingsPanel: NSVisualEffectView {
         importButton.toolTip = "Adds the Favorites from a file exported by the website or another Mac"
         favoritesNote.font = .systemFont(ofSize: 11.5 * s)
         favoritesNote.textColor = .secondaryLabelColor
-        let favRow = NSStackView(views: [exportButton, importButton, favoritesNote])
+        favoritesNote.lineBreakMode = .byTruncatingMiddle
+        favoritesNote.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        // "Not for me": what's hidden, and a way to bring it back.
+        unhideButton.target = self
+        unhideButton.action = #selector(unhide)
+        unhideButton.bezelStyle = .rounded
+        unhideButton.controlSize = .small
+        unhideButton.toolTip = "Photos and photographers you hid with 👎 can show again"
+        hiddenNote.font = .systemFont(ofSize: 11.5 * s)
+        hiddenNote.textColor = .secondaryLabelColor
+        updateHidden()
+        let favRow = NSStackView(views: [exportButton, importButton, favoritesNote, NSView(), hiddenNote, unhideButton])
         favRow.spacing = 8 * s
         favRow.alignment = .centerY
+        favRow.widthAnchor.constraint(equalToConstant: 600 * s).isActive = true
         stack.addArrangedSubview(favRow)
         stack.setCustomSpacing(20 * s, after: favRow)
 
@@ -243,7 +271,74 @@ final class SettingsPanel: NSVisualEffectView {
         clockControl.segmentDistribution = .fillEqually
         clockControl.widthAnchor.constraint(equalToConstant: 360 * s).isActive = true
         stack.addArrangedSubview(clockControl)
-        stack.setCustomSpacing(22 * s, after: clockControl)
+        stack.setCustomSpacing(20 * s, after: clockControl)
+
+        // Weather
+        stack.addArrangedSubview(header("Weather", "above the clock · free from Open-Meteo.com, no key or account"))
+        weatherControl.selectedSegment = WeatherStyle.allCases.firstIndex(of: Settings.shared.weather) ?? 0
+        weatherControl.target = self
+        weatherControl.action = #selector(weatherChanged)
+        weatherControl.segmentDistribution = .fillEqually
+        weatherControl.widthAnchor.constraint(equalToConstant: 420 * s).isActive = true
+        unitControl.selectedSegment = Settings.shared.fahrenheit ? 0 : 1
+        unitControl.target = self
+        unitControl.action = #selector(unitChanged)
+        unitControl.segmentDistribution = .fillEqually
+        unitControl.widthAnchor.constraint(equalToConstant: 100 * s).isActive = true
+        unitControl.toolTip = "Or click the temperature on screen to switch"
+        let styleRow = NSStackView(views: [weatherControl, unitControl])
+        styleRow.spacing = 16 * s
+        stack.addArrangedSubview(styleRow)
+        stack.setCustomSpacing(10 * s, after: styleRow)
+        // Clicking the temperature on screen switches too: keep this in step.
+        NotificationCenter.default.addObserver(forName: Weather.changed, object: nil, queue: .main) { [weak self] _ in
+            self?.unitControl.selectedSegment = Settings.shared.fahrenheit ? 0 : 1
+        }
+        weatherField.placeholderString = "Your town or city, such as Portland, Oregon"
+        weatherField.font = .systemFont(ofSize: 12.5 * s)
+        weatherField.target = self
+        weatherField.action = #selector(setWeatherPlace)
+        weatherField.widthAnchor.constraint(equalToConstant: 280 * s).isActive = true
+        let showWeather = NSButton(title: "Show", target: self, action: #selector(setWeatherPlace))
+        showWeather.bezelStyle = .rounded
+        weatherNote.font = .systemFont(ofSize: 11.5 * s)
+        weatherNote.textColor = .secondaryLabelColor
+        weatherNote.lineBreakMode = .byTruncatingTail
+        weatherNote.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let weatherRow = NSStackView(views: [weatherField, showWeather, weatherNote])
+        weatherRow.spacing = 8 * s
+        weatherRow.alignment = .centerY
+        weatherRow.widthAnchor.constraint(lessThanOrEqualToConstant: 600 * s).isActive = true
+        weatherPlaceRow = weatherRow
+        stack.addArrangedSubview(weatherRow)
+        stack.setCustomSpacing(20 * s, after: weatherRow)
+        updateWeatherNote()
+
+        // Sleep overnight
+        stack.addArrangedSubview(header("Sleep overnight", "no photos load; they come back by themselves"))
+        sleepCheck.target = self
+        sleepCheck.action = #selector(sleepChanged)
+        sleepCheck.state = Settings.shared.sleepOn ? .on : .off
+        sleepCheck.font = .systemFont(ofSize: 12.5 * s)
+        for (picker, minutes) in [(sleepFromPicker, Settings.shared.sleepFrom), (sleepUntilPicker, Settings.shared.sleepUntil)] {
+            picker.datePickerStyle = .textFieldAndStepper
+            picker.datePickerElements = .hourMinute
+            picker.font = .systemFont(ofSize: 12.5 * s)
+            picker.dateValue = Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60,
+                                                     second: 0, of: Date()) ?? Date()
+            picker.target = self
+            picker.action = #selector(sleepChanged)
+        }
+        let toLabel = NSTextField(labelWithString: "to")
+        toLabel.font = .systemFont(ofSize: 12.5 * s)
+        let sleepRow = NSStackView(views: [sleepCheck, sleepFromPicker, toLabel, sleepUntilPicker])
+        sleepRow.spacing = 8 * s
+        sleepRow.alignment = .centerY
+        sleepRow.toolTip = "During these hours the slideshow shows only black and loads nothing, and doesn't start "
+            + "when the Mac is idle. Press Space to see photos anyway."
+        stack.addArrangedSubview(sleepRow)
+        updateSleepPickers()
+        stack.setCustomSpacing(22 * s, after: sleepRow)
         // Several displays
         if NSScreen.screens.count > 1 {
             stack.addArrangedSubview(header("Several displays", "from the next time the slideshow starts"))
@@ -253,8 +348,6 @@ final class SettingsPanel: NSVisualEffectView {
             span.font = .systemFont(ofSize: 12.5 * s)
             stack.addArrangedSubview(span)
             stack.setCustomSpacing(22 * s, after: span)
-        } else {
-            stack.setCustomSpacing(22 * s, after: clockControl)
         }
 
         // Access key (hidden for now)
@@ -459,11 +552,94 @@ final class SettingsPanel: NSVisualEffectView {
         if ClockStyle.allCases.indices.contains(i) { Settings.shared.clock = ClockStyle.allCases[i] }
     }
 
+    private func updateWeatherNote() {
+        let place = Weather.shared.place
+        weatherNote.stringValue = place.map { "Weather for \($0.name)" } ?? "Type your town or city, then press Show"
+        weatherNote.textColor = place == nil ? .systemOrange : .secondaryLabelColor
+        weatherNote.toolTip = place?.name
+        weatherPlaceRow.isHidden = Settings.shared.weather == .off
+        // Picked Temperature with no place yet: ask for one.
+        if Settings.shared.weather != .off && place == nil { window?.makeFirstResponder(weatherField) }
+    }
+
+    /// Looks up the place typed and shows its weather in the corner.
+    @objc private func setWeatherPlace() {
+        let text = weatherField.stringValue.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return }
+        weatherNote.stringValue = "Looking for \(text)…"
+        // Saved even if Settings closes before the answer comes.
+        Weather.find(text) { [weak self] place in
+            if let place {
+                Weather.shared.place = place
+                if Settings.shared.weather == .off { Settings.shared.weather = .temperatureAndSky }
+            }
+            guard let self else { return }
+            guard place != nil else {
+                self.weatherNote.stringValue = "Couldn't find \(text). Try a nearby city."
+                self.weatherNote.textColor = .systemOrange
+                return
+            }
+            self.weatherField.stringValue = ""
+            self.weatherControl.selectedSegment = WeatherStyle.allCases.firstIndex(of: Settings.shared.weather) ?? 2
+            self.updateWeatherNote()
+        }
+    }
+
+    @objc private func unitChanged() {
+        let f = unitControl.selectedSegment == 0
+        if f != Settings.shared.fahrenheit { Settings.shared.fahrenheit = f }
+    }
+
+    @objc private func weatherChanged() {
+        let i = weatherControl.selectedSegment
+        guard WeatherStyle.allCases.indices.contains(i) else { return }
+        Settings.shared.weather = WeatherStyle.allCases[i]
+        Weather.shared.refresh()
+        updateWeatherNote()
+    }
+
+    @objc private func sleepChanged() {
+        func minutes(_ p: NSDatePicker) -> Int {
+            let c = Calendar.current.dateComponents([.hour, .minute], from: p.dateValue)
+            return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        }
+        let s = Settings.shared
+        if minutes(sleepFromPicker) != s.sleepFrom { s.sleepFrom = minutes(sleepFromPicker) }
+        if minutes(sleepUntilPicker) != s.sleepUntil { s.sleepUntil = minutes(sleepUntilPicker) }
+        if (sleepCheck.state == .on) != s.sleepOn { s.sleepOn = sleepCheck.state == .on }
+        updateSleepPickers()
+    }
+
+    private func updateSleepPickers() {
+        sleepFromPicker.isEnabled = sleepCheck.state == .on
+        sleepUntilPicker.isEnabled = sleepCheck.state == .on
+    }
+
+    @objc private func menuBarChanged(_ sender: NSButton) {
+        Settings.shared.menuBarIcon = sender.state == .on
+    }
+
     @objc private func spanChanged(_ sender: NSButton) {
         Settings.shared.spanDisplays = sender.state == .on
     }
 
     @objc private func done() { onClose?() }
+
+    private func updateHidden() {
+        let empty = Hidden.shared.isEmpty
+        hiddenNote.stringValue = empty ? "" : "👎 " + Hidden.shared.summary
+        if !empty {
+            let names = Hidden.shared.photographers.values.sorted()
+            hiddenNote.toolTip = names.isEmpty ? nil : "Photographers hidden: " + names.joined(separator: ", ")
+        }
+        hiddenNote.isHidden = empty
+        unhideButton.isHidden = empty
+    }
+
+    @objc private func unhide() {
+        Hidden.shared.clear()
+        updateHidden()
+    }
 
     /// Adds the words in the search field as a category, ticked, and shows
     /// photos for it right away. The last 8 searches stay in the list.
@@ -571,6 +747,8 @@ final class SettingsPanel: NSVisualEffectView {
 
     /// Runs when the panel closes: applies anything still waiting.
     func commit() {
+        // A town typed but not yet looked up (Done pressed before Show).
+        if !weatherField.stringValue.trimmingCharacters(in: .whitespaces).isEmpty { setWeatherPlace() }
         let newKey = keyField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         if !newKey.isEmpty { Unsplash.saveKey(newKey) }
         if applyTopics() { return }
