@@ -42,10 +42,9 @@ The volume fades in gently, fades out when the slideshow ends, and the sound sta
 
 ## Why the sound is made on the Mac
 
-No music or recordings are used, so there is nothing to license and no copyright risk: the app generates everything from noise and simple tones. It also means nothing is downloaded or streamed, and no Unsplash requests are spent. The code is `ZenSynth` in [`Sources/App/Zen.swift`](../Sources/App/Zen.swift).
+No music or recordings are used, so there is nothing to license and no copyright risk: the app generates everything from noise and simple tones. It also means nothing is downloaded or streamed, and no Unsplash requests are spent. The code is `ZenSynth` in [`Sources/App/Zen.swift`](../Sources/App/Zen.swift). The [website](https://bearhenson.github.io/nature-frames-web/) has Zen mode too, with the same six searches and the same sounds made in the browser.
 
 ## Ideas for later
 
 - **Birdsong**: the research says it's the best sound for stress, but convincing birdsong is hard to synthesise. A properly licensed public-domain (CC0) recording bundled with the app would be the way.
-- **Zen mode on the website**, with the same categories and sounds.
 - **A gentle breathing guide**: a soft light that grows and shrinks six times a minute, for anyone who wants to breathe along.
