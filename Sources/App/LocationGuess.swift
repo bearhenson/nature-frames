@@ -105,7 +105,8 @@ final class LocationGuesser {
 
     /// The state for a photo with no location (nil if it has one).
     func state(for photo: UPhoto) -> State? {
-        guard photo.location == nil else { return nil }
+        // NASA's images are of space (or all of Earth): nothing to guess.
+        guard photo.location == nil, !photo.isNASA else { return nil }
         if let answer = answers[photo.id] {
             return answer.map { .guessed(UPhoto.Location(guessed: $0.place), $0) } ?? .noGuess
         }
@@ -118,7 +119,7 @@ final class LocationGuesser {
     /// Asks Claude about a photo with no location, unless it was asked before.
     /// Only call this when the viewer asked. Call on the main thread.
     func request(_ photo: UPhoto) {
-        guard photo.location == nil, answers[photo.id] == nil, !asking.contains(photo.id),
+        guard photo.location == nil, !photo.isNASA, answers[photo.id] == nil, !asking.contains(photo.id),
               !disabled, key != nil else { return }
         asking.insert(photo.id)
         failures[photo.id] = nil

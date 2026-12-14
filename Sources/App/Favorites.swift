@@ -136,6 +136,15 @@ final class Favorites {
             "color": (j["color"] as? String) ?? "#222", "w": (j["width"] as? Double) ?? 3, "h": (j["height"] as? Double) ?? 2,
             "raw": raw, "page": page, "name": name, "username": username, "profile": profile,
         ]
+        if (j["source"] as? String) == "nasa" {
+            // NASA's own images: where they came from, for the credit.
+            p["source"] = "nasa"
+            for (from, to) in [("nasa_kind", "kind"), ("nasa_source", "via"), ("nasa_fit", "fit")] {
+                if let v = j[from] { p[to] = v }
+            }
+            if let f = urls["fallback"] as? String { p["fallback"] = f }
+            if let full = urls["full"] as? String { p["full"] = full }
+        }
         if let loc = UPhoto.Location(j["location"] as? [String: Any]), !loc.guessed {
             var l: [String: Any] = ["name": loc.name]
             if let lat = loc.latitude, let lng = loc.longitude { l["lat"] = lat; l["lng"] = lng }
@@ -148,6 +157,7 @@ final class Favorites {
 
     /// The shared compact form -> Unsplash's photo details, as the app keeps them.
     static func unsplashJSON(_ p: [String: Any]) -> [String: Any]? {
+        if (p["source"] as? String) == "nasa" { return nasaJSON(p) }
         guard let id = p["id"] as? String, let raw = p["raw"] as? String, let page = p["page"] as? String,
               let name = p["name"] as? String, let username = p["username"] as? String,
               let profile = p["profile"] as? String,
@@ -169,6 +179,35 @@ final class Favorites {
             }
             j["location"] = loc
         }
+        return j
+    }
+
+    /// NASA hosts a Favorites file may point at (images and pages).
+    static func isNASALink(_ s: String?) -> Bool {
+        guard let s, let u = URL(string: s), u.scheme == "https", let host = u.host else { return false }
+        return host == "nasa.gov" || host.hasSuffix(".nasa.gov")
+    }
+
+    /// A NASA image in the shared compact form -> the details the app keeps.
+    static func nasaJSON(_ p: [String: Any]) -> [String: Any]? {
+        guard let id = p["id"] as? String, id.hasPrefix("nasa-"),
+              let raw = p["raw"] as? String, let page = p["page"] as? String,
+              let name = p["name"] as? String, let username = p["username"] as? String,
+              let profile = p["profile"] as? String,
+              isNASALink(raw), isNASALink(page), isNASALink(profile) else { return nil }
+        var urls: [String: Any] = ["raw": raw]
+        let full = p["full"] as? String
+        urls["full"] = isNASALink(full) ? full! : raw
+        if let f = p["fallback"] as? String, isNASALink(f) { urls["fallback"] = f }
+        let title = (p["title"] as? String) ?? ""
+        var j: [String: Any] = [
+            "id": id, "source": "nasa", "alt_description": title == "Untitled" ? "" : title,
+            "urls": urls, "links": ["html": page],
+            "user": ["name": name, "username": username, "links": ["html": profile]],
+        ]
+        if let k = p["kind"] as? String { j["nasa_kind"] = k }
+        if let v = p["via"] as? String { j["nasa_source"] = v }
+        if p["fit"] as? Bool == true { j["nasa_fit"] = true }
         return j
     }
 

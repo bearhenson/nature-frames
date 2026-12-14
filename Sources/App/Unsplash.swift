@@ -111,6 +111,7 @@ struct UPhoto {
     /// Image URL sized for the screen: wide enough to fill `target` pixels
     /// (with room for the slow zoom), never larger than needed.
     func imageURL(filling target: CGSize) -> URL? {
+        if isNASA { return URL(string: rawURL) }  // NASA's servers don't resize
         let needW = max(target.width, target.height * aspect) * 1.12
         let w = Int(min(max(needW, 1200), 4200).rounded())
         return URL(string: rawURL + (rawURL.contains("?") ? "&" : "?") + "w=\(w)&q=82&fm=jpg&fit=max")
@@ -144,8 +145,12 @@ final class Unsplash {
 
     static let utm = "utm_source=nature_frames&utm_medium=referral"
 
+    /// The link with Unsplash's referral tags; links elsewhere (NASA's)
+    /// are left as they are.
     static func withUTM(_ link: String) -> URL? {
-        URL(string: link + (link.contains("?") ? "&" : "?") + utm)
+        guard let host = URL(string: link)?.host, host == "unsplash.com" || host.hasSuffix(".unsplash.com")
+        else { return URL(string: link) }
+        return URL(string: link + (link.contains("?") ? "&" : "?") + utm)
     }
 
     // MARK: Access key
@@ -255,11 +260,7 @@ final class Unsplash {
                  URLQueryItem(name: "orientation", value: "landscape"),
                  URLQueryItem(name: "content_filter", value: "high")]
         if let slug {
-            if let user = TopicStore.accounts[slug] {
-                q.append(URLQueryItem(name: "username", value: user))   // e.g. NASA's own photos
-            } else {
-                q.append(URLQueryItem(name: "query", value: TopicStore.shared.searchTerm(for: slug)))
-            }
+            q.append(URLQueryItem(name: "query", value: TopicStore.shared.searchTerm(for: slug)))
         }
         get("/photos/random", q) { r in
             done(r.map { json in
@@ -353,27 +354,25 @@ final class TopicStore {
         Topic(id: "aeu6rL-j6ew", slug: "business-work", title: "Business & Work"),
         Topic(id: "R_Fyn-Gwtlw", slug: "interiors", title: "Interiors"),
         Topic(id: "BJJMtteDJA4", slug: "current-events", title: "Current Events"),
-        Topic(id: "account-nasa", slug: "nasa", title: "NASA"),
+        // NASA's own imagery, from NASA's APIs rather than Unsplash (see NASA).
+        Topic(id: "account-nasa", slug: NASA.slug, title: "NASA"),
     ]
 
-    /// Categories that are an Unsplash account's own photos rather than a
-    /// topic: category slug -> Unsplash username.
-    static let accounts: [String: String] = ["nasa": "nasa"]
-
-    /// Where "More … photos" links go: the topic page, or the account's page.
+    /// Where "More … photos" links go: the topic page, or NASA's library.
     func pageURL(for slug: String) -> String {
         if let words = Self.searchWords(slug) {
             let q = words.split(separator: " ").joined(separator: "-")
             return "https://unsplash.com/s/photos/\(q.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? q)"
         }
-        if let user = Self.accounts[slug] { return "https://unsplash.com/@\(user)" }
+        if slug == NASA.slug { return NASA.moreURL }
         return "https://unsplash.com/t/\(slug)"
     }
 
-    /// "More nature photos", "More NASA photos"
+    /// "More nature photos", "More NASA images"
     func moreTitle(for slug: String) -> String {
+        if slug == NASA.slug { return "More NASA images" }
         let t = title(for: slug) ?? slug
-        return "More \(Self.accounts[slug] != nil ? t : t.lowercased()) photos"
+        return "More \(t.lowercased()) photos"
     }
 
     /// Featured photo topics (illustration topics left out) plus the extras.
