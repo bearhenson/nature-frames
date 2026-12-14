@@ -71,7 +71,7 @@ var fired = false
 }
 
 @Sendable func isRunning(_ bundleID: String) -> Bool {
-    // This helper lives inside the app, so it can share its ID: leave it out.
+    // Never count this helper itself (it has its own ID, local.natureframes.idle).
     NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
         .contains { $0.processIdentifier != getpid() }
 }

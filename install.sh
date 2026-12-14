@@ -49,7 +49,7 @@ mkdir -p "$(dirname "$AGENT")"
 <plist version="1.0"><dict>
   <key>Label</key><string>$LABEL</string>
   <key>ProgramArguments</key><array>
-    <string>$APP_DEST/Contents/MacOS/natureframes-idle</string>
+    <string>$APP_DEST/Contents/Library/Nature Frames Helper.app/Contents/MacOS/natureframes-idle</string>
     <string>$APP_DEST</string>
   </array>
   <key>RunAtLoad</key><true/>
