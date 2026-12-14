@@ -34,7 +34,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - **Double-click** the photo to add it to Favorites, with a big heart that pops up in the middle, as on Instagram.
 - **Esc** is the only key that ends the slideshow. A hint in the top-right corner says so when the slideshow starts and whenever the controls are showing.
 - **Click the photo** to hide the controls: the credit, links and buttons fade gently away (a little faster than when they fade on their own), so you can look at the photo. A small nudge of the mouse right after doesn't bring them straight back; a real move or another click does. Clicks on a button or link still do what they say.
-- **Move the mouse** (or click, or press another key) to bring back the credit and the links:
+- **Move the mouse** (or click, or press another key) to bring back the credit, the buttons and the links:
   - **More by the photographer** opens their Unsplash profile.
   - **This photo & related images** opens the photo's Unsplash page.
   - **More of this category** opens the Unsplash topic, such as Nature or Animals.
@@ -75,6 +75,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - **Transition**: how one photo gives way to the next: **Cross-fade**, **Fade to Black**, **Slide** (the new photo slides in over the old one), **Push** (the new photo pushes the old one off the screen) or **Zoom** (the new photo settles in from slightly larger). Going back with ← makes Slide and Push come from the left.
 - **Filter**: Original, Ansel Adams (dramatic black and white), Sepia, Moody, Faded Film and Vintage. It applies right away.
 - **Clock**: **Off**, **Time**, or **Time and date**, shown small in the bottom-right corner of every display. It follows the Mac's 12- or 24-hour setting.
+- **Several displays** (only with more than one display): tick it to spread one photo across all of them as a panorama, from the next time the slideshow starts.
 - Esc or Done closes Settings.
 
 ---
