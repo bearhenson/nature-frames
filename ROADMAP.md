@@ -64,7 +64,7 @@ The same list is kept in both repos' `ROADMAP.md`. Ranked roughly by how much jo
 
 **Calm: the screen-saver feeling**
 - [ ] **Nature sounds** (Both; Mac done as part of Zen mode): optional, quiet rain or waves, off by default. The Mac makes them as it plays (no recordings to license). Next: forest birds and wind; the website.
-- [ ] **Zen mode** (Both; Mac done: nature-frames#16; Web to do): calming photos (water, greenery, wide views), a slower pace and calming sound, chosen from research on what soothes people.
+- [ ] **Zen mode** (Both; Mac done: nature-frames#16; Web to do): calming photos (water, greenery, wide views), a slower pace and calming sound, chosen from [research on what soothes people](docs/zen-mode-research.md).
 - [ ] **Time of day and seasons** (Both; Web in progress: nature-frames-web#5): sunrise photos in the morning, starry skies and the Moon at night, autumn leaves in October and snow in December. Built from search words the apps already use, so no extra requests.
 - [ ] **Night mode** (Both; Web in progress: nature-frames-web#4): after a chosen hour, dim the photos and pick darker scenes, for a bedside photo frame or an iPad on the kitchen counter.
 - [ ] **Weather in the corner** (Both; Mac done): the temperature and sky now at a place you choose, above the clock, from Open-Meteo (free, no key). Next: the weather *at the photo's location* in the "where in the world" line.
@@ -92,7 +92,7 @@ The same section is kept in both repos' `ROADMAP.md` (`bearhenson/nature-frames`
 **Shared already:** the same 21 categories (Unsplash's featured topics plus a few extras and NASA), mixed in a shuffled turn; the same transitions, filters and time-on-photo steps; credit with photographer, photo, category and Google Maps links; ← → through the last 12 photos; Space or an on-screen button to pause; ♥ Favorites (double-click, ♥ button or L; a Favorites category); download with a Markdown credits note; an optional clock; an offline fallback of the last 100 photos.
 
 **Different on purpose:**
-- Mac only: starts when the Mac is idle, "Play for" hand-over to the screen saver, one photo per display or one panorama across them all, smart drift (Apple Vision), best-guess locations (they spend the owner's Anthropic credit, so never on the public site), and your own search categories (on the website each visitor's searches would need their own Unsplash requests).
+- Mac only: starts when the Mac is idle, a menu-bar button to start it, "Play for" hand-over to the screen saver, one photo per display or one panorama across them all, smart drift (Apple Vision), best-guess locations (they spend the owner's Anthropic credit, so never on the public site), and your own search categories (on the website each visitor's searches would need their own Unsplash requests).
 - Web only: touch gestures, Home Screen app, full screen with F, keep-the-screen-awake timer.
 - Favorites are kept per device (the Mac app, and each browser), not synced; export a file on one and import it on the other to move them.
 - The Mac reads Unsplash's featured topics live (refreshed weekly); the website's list is fixed in `scripts/build-catalogue.mjs`. They match today; if Unsplash changes its featured topics, update the website's list to match.
@@ -100,6 +100,10 @@ The same section is kept in both repos' `ROADMAP.md` (`bearhenson/nature-frames`
 **Gaps to close:**
 - [ ] Unsplash production access: both share one demo key (50 requests an hour), and the website's builder spends about 21 of them every 3 hours. Only the owner can apply, on the Unsplash developer dashboard.
 - [ ] Clock or date overlay (Mac done: nature-frames#6; web in progress: nature-frames-web#3)
+- [ ] Zen mode: calming photos, a slower pace and calming sound (Mac done: nature-frames#16; web to do)
+- [ ] Weather in the corner, from Open-Meteo (Mac done; web to do)
+- [ ] Sleep overnight: a black screen between chosen hours (Mac done; the website's Night mode, nature-frames-web#4, dims instead)
+- [ ] "Not for me" (👎): hide a photo or a photographer (Mac done; web to do)
 - [x] Mac: an on-screen Pause / Play button, like the website's (nature-frames#4)
 - [x] Mac: pan wide photos on portrait displays, like the website (nature-frames#5)
 - [x] Custom search term as a category: Mac (nature-frames#7); not on the website, see above

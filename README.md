@@ -1,6 +1,6 @@
 # Nature Frames 🏔️
 
-A full-screen photo slideshow for the Mac that streams beautiful photos from [Unsplash](https://unsplash.com/?utm_source=nature_frames&utm_medium=referral). It starts by itself when your Mac sits idle, keeps each photo front and center, and lets you jump to the photographer's work on Unsplash when something inspires you.
+A full-screen photo slideshow for the Mac that streams beautiful photos from [Unsplash](https://unsplash.com/?utm_source=nature_frames&utm_medium=referral). It starts by itself when your Mac sits idle, keeps each photo front and center, and lets you jump to the photographer's work on Unsplash when something inspires you. Tick **[Zen mode](#zen-mode)** for calming photos at a slower pace, with soothing sound.
 
 Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly request limit has been used up, the slideshow keeps going with photos from a **small cache on your Mac** (see [Offline and over the limit](#offline-and-over-the-limit)).
 
@@ -27,7 +27,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
   - **A slower pace**: each photo stays at least 30 seconds, always with a slow 4-second cross-fade and a gentler drift.
   - **Calming sound**, if you like: **Ocean waves** (at first), **Gentle rain** or **Soft tones**, or **No sound**, with a volume slider. The waves roll in about six times a minute, the pace of slow, calming breathing, and the soft tones are a few slow notes over a low drone that swells and fades at that same pace. The sound fades in gently, fades out when the slideshow ends, and stays quiet during the sleep hours.
 - **The sound is made on your Mac as it plays**, so there are no recordings or music to license, and nothing is downloaded or streamed. It plays once however many displays there are.
-- The reasons behind each choice, with sources, are in the pull request that added Zen mode (bearhenson/nature-frames#16).
+- **Why these choices?** The research behind each one, in plain language with sources, is in [Zen mode: what the research says calms us](docs/zen-mode-research.md).
 
 ### Offline and over the limit
 - **There's always something to see.** Nature Frames keeps a cache of the **last 100 photos it showed**. When Unsplash can't be reached (no internet, Unsplash is down) or the **hourly request limit** has been used up, the slideshow plays photos from this cache instead of a blank screen.
@@ -86,12 +86,14 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - **Zen mode**: tick it for calming photos at a slower pace, then pick a **Sound** and its volume. See [Zen mode](#zen-mode).
 - **Time on each photo**: 10, 15 or 20 seconds, then every 30 seconds up to 5 minutes, every minute up to 10 minutes, and every 5 minutes up to 30 minutes. The slider snaps to each step, and the change applies right away.
 - **Start automatically**: how long the Mac must be idle before the slideshow starts, from 1 minute to 1 hour, or **Never**. It applies right away, with no restart.
-- **Menu-bar button**: tick or untick the Nature Frames button in the menu bar. It appears or goes within a few seconds.
 - **Play for**: how long the slideshow plays before the Mac's screen saver (or display sleep) takes over, from 5 minutes to 4 hours, or **Until I press Esc**. It counts from when the slideshow started and applies right away.
+- **Menu-bar button**: tick or untick the Nature Frames button in the menu bar. It appears or goes within a few seconds.
 - **Categories**: **♥ Favorites** (see [Favorites](#favorites-)), and any mix of Unsplash topics, such as Nature, Animals, Travel and Textures, plus **NASA**: photos from NASA's own Unsplash account (astronauts, planets, rocket launches), with a "More NASA photos" link to it. Photos from all the chosen categories are mixed together from the first photo on, each category taking its turn in a shuffled order. The slideshow switches as soon as you tick a box. With none checked, any photo can show.
 - **Your own categories**: type any word under the categories, such as *lighthouses* or *foxes*, and press **Add**. It's ticked straight away and mixes in like any other category, searched on Unsplash with the same one request per 30 photos. The last 8 you added stay in the list (with a 🔍) to tick or untick later.
 - **Fewer categories to choose from**: click **Edit list** beside Categories, then the red ⊖ next to any category you never use. It leaves the list (and stops showing, if it was ticked), and stays gone the next time you open Settings. **Bring back … removed** puts the Unsplash categories back; your own searches can be added again by typing them. ♥ Favorites always stays. Click **Done editing** to tick boxes again.
-- **Transition**: how one photo gives way to the next: **Cross-fade**, **Fade to Black**, **Slide** (the new photo slides in over the old one), **Push** (the new photo pushes the old one off the screen) or **Zoom** (the new photo settles in from slightly larger). Going back with ← makes Slide and Push come from the left.
+- **Export ♥ Favorites / Import ♥ Favorites…**: move your Favorites to the website or another Mac. See [Favorites](#favorites-).
+- **Hidden with 👎**: how many photos and photographers you've hidden (hover to see the names), with **Show them again**. See [Not for me](#not-for-me-).
+- **Transition**: how one photo gives way to the next: **Cross-fade**, **Fade to Black**, **Slide** (the new photo slides in over the old one), **Push** (the new photo pushes the old one off the screen) or **Zoom** (the new photo settles in from slightly larger). Going back with ← makes Slide and Push come from the left. In Zen mode it's always a slow cross-fade.
 - **Filter**: Original, Ansel Adams (dramatic black and white), Sepia, Moody, Faded Film and Vintage. It applies right away.
 - **Clock**: **Off**, **Time**, or **Time and date**, shown small in the bottom-right corner of every display. It follows the Mac's 12- or 24-hour setting.
 - **Weather**: **Off**, **Temperature** (such as "48°F"), or **Temperature and sky** (such as "48°F Drizzle"), above the clock on every display, like the Clock choice. Below it, type a town or city (add the state or country after a comma to pick between places with the same name, such as *Portland, Maine*) and press **Show**. Switching to Off keeps the place for next time. Beside it, **°F / °C** picks the unit (at first, whichever the Mac uses); clicking the temperature on screen switches it too. See [The slideshow](#the-slideshow).
@@ -126,3 +128,5 @@ A new Unsplash app is in **demo mode**: 50 API requests an hour. Each request br
 
 ## Credits
 Photos are from [Unsplash](https://unsplash.com/?utm_source=nature_frames&utm_medium=referral) and their photographers. Nature Frames always shows who took each photo and links back to them, as the [Unsplash API guidelines](https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines) ask.
+
+Weather data by [Open-Meteo.com](https://open-meteo.com/). The small satellite maps come from Apple Maps. Best-guess locations use Claude, by [Anthropic](https://www.anthropic.com/). Zen mode's sounds are generated by the app itself, so they use no recordings or music by anyone else.
