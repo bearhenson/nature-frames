@@ -40,7 +40,7 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] Previous and next buttons (‹ ›) on screen with the other controls
 - [x] Click the photo to fade the controls away
 - [x] Remove categories you don't use from the list in Settings (Edit list), remembered
-- [ ] Optional clock or date in a corner
+- [x] Optional clock or date in a corner
 
 ## 🌙 Milestone 3: A real screen saver
 - [ ] Revisit the `.saver` version in `saver-legacy/` so it can be picked in System Settings → Screen Saver, streaming from Unsplash like the app
@@ -49,7 +49,7 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 The same list is kept in both repos' `ROADMAP.md`. Ranked roughly by how much joy each adds for the effort. **Both**, **Mac** or **Web** says where it fits. Every idea keeps to the house rules: no per-photo or per-visitor Unsplash requests (the demo key allows 50 an hour, shared by both apps) and no paid APIs called from the public site.
 
 **Wonder: learning about the place**
-- [ ] **"Where in the world" card** (Both; Mac in progress: nature-frames#9): a small map pin or globe showing where the photo was taken, with the country and the local time there. Uses the location Unsplash already sends; no extra requests.
+- [ ] **"Where in the world" card** (Both; Mac done: nature-frames#9; Web to do): a small map pin or globe showing where the photo was taken, with the country and the local time there. Uses the location Unsplash already sends; no extra requests.
 - [ ] **A sentence about the place** (Both): a short note from Wikipedia about the national park, mountain or city in the photo, on request. Wikipedia's API is free and needs no key.
 - [ ] **Your travels this week** (Both): a gentle tally kept on the device ("this week you visited 23 countries and 4 oceans") with a map of the places seen. Nothing leaves the device.
 
@@ -57,16 +57,16 @@ The same list is kept in both repos' `ROADMAP.md`. Ranked roughly by how much jo
 - [ ] **Nature sounds** (Both): optional, quiet loops of rain, forest birds, waves or wind, bundled with the app (no streaming), off by default.
 - [ ] **Time of day and seasons** (Both; Web in progress: nature-frames-web#5): sunrise photos in the morning, starry skies and the Moon at night, autumn leaves in October and snow in December. Built from search words the apps already use, so no extra requests.
 - [ ] **Night mode** (Both; Web in progress: nature-frames-web#4): after a chosen hour, dim the photos and pick darker scenes, for a bedside photo frame or an iPad on the kitchen counter.
-- [ ] **Smart drift** (Mac; in progress: nature-frames#8): drift and zoom toward the subject (the bird, the peak) using Apple's on-device Vision, instead of a random point.
+- [x] **Smart drift** (Mac; done: nature-frames#8): drift and zoom toward the subject (the bird, the peak) using Apple's on-device Vision, instead of a random point.
 
 **Beauty: better ways to see the photos**
 - [ ] **Colour moods** (Both): pick a mood such as "blues and greens" or "golden hour", using the colour Unsplash sends with each photo, from photos already fetched.
 - [ ] **Unsplash collections as categories** (Both): curated sets such as "Earth from above" or "National parks". One request per 30 photos, like the categories today.
-- [ ] **One panorama across every display** (Mac; in progress: nature-frames#10): a wide photo spread across two or three screens side by side.
+- [x] **One panorama across every display** (Mac; done: nature-frames#10): a wide photo spread across two or three screens side by side.
 - [ ] **Photographer spotlight** (Both): now and then, a run of photos from one photographer, with a short "about the photographer" credit, to honour the people behind the photos.
 
 **Sharing and keeping**
-- [ ] **Favorites between the Mac and the web** (Both; in progress: nature-frames#11 and nature-frames-web#6): export your Favorites as a file or a link, and import them on the other version. No account needed.
+- [ ] **Favorites between the Mac and the web** (Both; Mac done: nature-frames#11; Web in progress: nature-frames-web#6): export your Favorites as a file or a link, and import them on the other version. No account needed.
 - [ ] **Photo of the day as the desktop wallpaper** (Mac), and as a share card (Web).
 - [ ] **Describe the photo** (Both): read Unsplash's own short description of the photo aloud with VoiceOver, and show it on request, for accessibility.
 
@@ -87,9 +87,9 @@ The same section is kept in both repos' `ROADMAP.md` (`bearhenson/nature-frames`
 
 **Gaps to close:**
 - [ ] Unsplash production access: both share one demo key (50 requests an hour), and the website's builder spends about 21 of them every 3 hours. Only the owner can apply, on the Unsplash developer dashboard.
-- [ ] Clock or date overlay (Mac: nature-frames#6, web: nature-frames-web#3)
-- [ ] Mac: an on-screen Pause / Play button, like the website's (nature-frames#4)
-- [ ] Mac: pan wide photos on portrait displays, like the website (nature-frames#5)
+- [ ] Clock or date overlay (Mac done: nature-frames#6; web in progress: nature-frames-web#3)
+- [x] Mac: an on-screen Pause / Play button, like the website's (nature-frames#4)
+- [x] Mac: pan wide photos on portrait displays, like the website (nature-frames#5)
 - [x] Custom search term as a category: Mac (nature-frames#7); not on the website, see above
 - [x] Same category list (they match; see above)
 
