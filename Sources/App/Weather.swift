@@ -132,6 +132,21 @@ final class Weather {
         }.resume()
     }
 
+    /// Opens Apple's Weather app at the place. `weather://` isn't documented
+    /// by Apple, but the Weather app handles it: only lat and lng choose the
+    /// place; city is just the name shown.
+    static func appURL(_ place: Place) -> URL? {
+        var u = URLComponents()
+        u.scheme = "weather"
+        u.host = ""
+        u.queryItems = [
+            URLQueryItem(name: "city", value: place.name.components(separatedBy: ",").first),
+            URLQueryItem(name: "lat", value: String(format: "%.4f", place.latitude)),
+            URLQueryItem(name: "lng", value: String(format: "%.4f", place.longitude)),
+        ]
+        return u.url
+    }
+
     // MARK: Showing it
 
     /// "48°F" or "9°C", as chosen in Settings (or by clicking the weather).

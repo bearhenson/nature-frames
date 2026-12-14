@@ -47,6 +47,8 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] A menu-bar button (⛰) with Start Slideshow and Settings
 - [x] Previous and next buttons (‹ ›) on screen with the other controls
 - [x] Click the photo to fade the controls away
+- [x] Play / Pause in the middle of the screen, like a video player
+- [x] Click the weather to open Apple's Weather app at that place
 - [x] Remove categories you don't use from the list in Settings (Edit list), remembered
 - [x] Optional clock or date in a corner
 - [x] "Not for me" (👎): hide a photo or a photographer for good, with "Show them again" in Settings

@@ -339,12 +339,10 @@ final class SettingsPanel: NSVisualEffectView {
         unitControl.action = #selector(unitChanged)
         unitControl.segmentDistribution = .fillEqually
         unitControl.widthAnchor.constraint(equalToConstant: 100 * s).isActive = true
-        unitControl.toolTip = "Or click the temperature on screen to switch"
         let styleRow = NSStackView(views: [weatherControl, unitControl])
         styleRow.spacing = 16 * s
         stack.addArrangedSubview(styleRow)
         stack.setCustomSpacing(10 * s, after: styleRow)
-        // Clicking the temperature on screen switches too: keep this in step.
         NotificationCenter.default.addObserver(forName: Weather.changed, object: nil, queue: .main) { [weak self] _ in
             self?.unitControl.selectedSegment = Settings.shared.fahrenheit ? 0 : 1
         }
