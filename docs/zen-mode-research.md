@@ -42,9 +42,11 @@ The volume fades in gently, fades out when the slideshow ends, and the sound sta
 
 ## Why the sound is made on the Mac
 
+**Birdsong** and **lo-fi beats** were added later at the owner's request: birdsong because the research above finds it the most helpful sound for stress, and lo-fi beats because many people relax or focus with it. The beat is kept slow (72 a minute), soft and without words, since slow, relaxing music can help people recover from stress (for example [Thoma et al., 2013](https://pubmed.ncbi.nlm.nih.gov/23940541/), where relaxing music helped the stress system recover; the effect is modest). Both are composed by the app, like the others.
+
 No music or recordings are used, so there is nothing to license and no copyright risk: the app generates everything from noise and simple tones. It also means nothing is downloaded or streamed, and no Unsplash requests are spent. The code is `ZenSynth` in [`Sources/App/Zen.swift`](../Sources/App/Zen.swift). The [website](https://bearhenson.github.io/nature-frames-web/) has Zen mode too, with the same six searches and the same sounds made in the browser.
 
 ## Ideas for later
 
-- **Birdsong**: the research says it's the best sound for stress, but convincing birdsong is hard to synthesise. A properly licensed public-domain (CC0) recording bundled with the app would be the way.
+- **Recorded birdsong**: the app now makes its own birdsong (chirps, whistles and trills over a breeze), since the research says birdsong is the best sound for stress. A properly licensed public-domain (CC0) recording would sound more real, if the made-up birds ever sound too simple.
 - **A gentle breathing guide**: a soft light that grows and shrinks six times a minute, for anyone who wants to breathe along.
