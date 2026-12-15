@@ -517,7 +517,7 @@ final class SettingsPanel: NSVisualEffectView {
                               title: n == 0 ? "♥ Favorites (none yet)" : "♥ Favorites (\(n))")
         // Then the viewer's own searches, most recent first.
         let searches = Settings.shared.searches.map {
-            Topic(id: Settings.searchPrefix + $0, slug: Settings.searchPrefix + $0, title: "🔍 " + $0)
+            Topic(id: Settings.searchPrefix + $0, slug: Settings.searchPrefix + $0, title: "🔍 " + TopicStore.titleCase($0))
         }
         let hidden = Set(Settings.shared.hiddenTopics).subtracting([NASA.slug])  // always offered
         let shownTopics = topics.filter { !hidden.contains($0.slug) }.sorted(by: { $0.title < $1.title })
