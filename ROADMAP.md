@@ -10,6 +10,7 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] Starts after the Mac is idle (LaunchAgent helper)
 - [x] Settings: time on each photo, Unsplash categories, filters (Ansel Adams, Sepia, Moody, Faded Film, Vintage)
 - [x] ← and → for the previous and next photo
+- [x] ← history of the last 100 photos, kept between launches
 - [x] Only Esc ends the slideshow, with an on-screen hint
 - [x] The access key field is hidden from Settings (the key comes from `.env`)
 - [x] Idle time before it starts, in Settings (1 minute to 1 hour, or Never)
@@ -116,12 +117,13 @@ The same list is kept in both repos' `ROADMAP.md`. Free, openly licensed collect
 ## ↔️ Parity: Mac app and website
 The same section is kept in both repos' `ROADMAP.md` (`bearhenson/nature-frames` and `bearhenson/nature-frames-web`). Update both when a gap closes.
 
-**Shared already:** the same 21 categories (Unsplash's featured topics plus a few extras and NASA), mixed in a shuffled turn; the same transitions, filters and time-on-photo steps; credit with photographer, photo, category and Google Maps links; where in the world (a small map and the local time there); ← → and ‹ › through the last 12 photos; Space or an on-screen button to pause; click the photo to fade the controls; ♥ Favorites (double-click, ♥ button or L; a Favorites category) with Export and Import between them; 👎 Not for me (hide a photo or a photographer) with Show them again; Edit list to take categories off; Zen mode (the same six calming searches, 30-second minimum, 4-second cross-fade, and the same generated ocean, rain and soft-tone sounds); weather from Open-Meteo with °F / °C by clicking; sleep overnight; a clock; download with a Markdown credits note; an offline fallback of the last 100 photos.
+**Shared already:** the same 21 categories (Unsplash's featured topics plus a few extras and NASA), mixed in a shuffled turn; the same transitions, filters and time-on-photo steps; credit with photographer, photo, category and Google Maps links; where in the world (a small map and the local time there); ← → and ‹ › through earlier photos; Space or an on-screen button to pause; click the photo to fade the controls; ♥ Favorites (double-click, ♥ button or L; a Favorites category) with Export and Import between them; 👎 Not for me (hide a photo or a photographer) with Show them again; Edit list to take categories off; Zen mode (the same six calming searches, 30-second minimum, 4-second cross-fade, and the same generated ocean, rain and soft-tone sounds); weather from Open-Meteo with °F / °C by clicking; sleep overnight; a clock; download with a Markdown credits note; an offline fallback of the last 100 photos.
 
 **Different on purpose:**
 - Mac only, because a web page can't: starts when the Mac is idle, "Play for" hand-over to the screen saver, the menu-bar button, one photo per display or one panorama across them, and smart drift toward the subject (Apple's Vision on the Mac). The Mac's map is Apple's satellite map; the web's is OpenStreetMap.
 - Mac only, because of cost on a public site: best-guess locations (they spend the owner's Anthropic credit) and your own search categories (each visitor's searches would need their own Unsplash requests).
 - Web only: touch gestures, Home Screen app, full screen with F, keep-the-screen-awake timer, Night mode, and "Right now" (time of day and season).
+- Going back with ←: the Mac remembers the last 100 photos, even after the app closes; the website keeps the last 12 of the current visit.
 - Favorites and hidden photos are kept per device (the Mac app, and each browser), not synced; Favorites move with Export and Import.
 - The Mac reads Unsplash's featured topics live (refreshed weekly); the website's list is fixed in `scripts/build-catalogue.mjs`. They match today; if Unsplash changes its featured topics, update the website's list to match.
 
