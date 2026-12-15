@@ -30,8 +30,8 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - **Why these choices?** The research behind each one, in plain language with sources, is in [Zen mode: what the research says calms us](docs/zen-mode-research.md).
 
 ### Music from Spotify
-- **Your own Spotify playlist plays with the slideshow**, if you like (Settings › Spotify, empty at first). Paste a playlist link (in Spotify, click **•••** on the playlist › **Share** › **Copy link to playlist**). Album links work too.
-- **A separate playlist for Zen mode.** The second box is played instead while Zen mode is on, and ticking or unticking Zen mode switches between the two straight away. Leave either box empty for no music then. To hear only your playlist in Zen mode, set Zen mode's **Sound** to **No sound**.
+- **Your own Spotify playlist plays with the slideshow**, if you like: tick **Play music from Spotify** in Settings (off at first) to turn the music on, and untick it to turn it off. Ticking it shows the boxes for the links, which are kept while it's off. Paste a playlist link into **Playlist** (in Spotify, click **•••** on the playlist › **Share** › **Copy link to playlist**). Album links work too.
+- **A separate playlist for Zen mode.** The **Zen mode** box is played instead while Zen mode is on, and ticking or unticking Zen mode switches between the two straight away. Leave either box empty for no music then. To hear only your playlist in Zen mode, set Zen mode's **Sound** to **No sound**.
 - **Shuffle** (on at first) plays the songs in random order; untick it to play the playlist in order.
 - **It uses the Spotify app on your Mac**, so it works with a **free Spotify account** and there's nothing to sign in to here. If Spotify isn't open, it opens in the background. The first time, macOS asks to let Nature Frames control Spotify: click **OK** (the slideshow steps back so you can see the question). To change your answer later: System Settings › Privacy & Security › Automation › Nature Frames.
 - **It doesn't interrupt your music.** If Spotify is already playing when the slideshow starts, it keeps playing what you chose (pasting a link in Settings switches it). When the slideshow ends, it pauses only the music it started. It also pauses during the sleep hours.
@@ -92,7 +92,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 
 ### Settings (the ⚙︎ gear, top right)
 - **Zen mode**: tick it for calming photos at a slower pace, then pick a **Sound** and its volume. See [Zen mode](#zen-mode).
-- **Spotify**: paste a playlist link for the usual slideshow and another for Zen mode, and tick **Shuffle** for a random order. See [Music from Spotify](#music-from-spotify).
+- **Play music from Spotify**: tick it to turn the music on (untick to turn it off), then paste a playlist link for the usual slideshow and another for Zen mode, and tick **Shuffle** for a random order. See [Music from Spotify](#music-from-spotify).
 - **Time on each photo**: 10, 15 or 20 seconds, then every 30 seconds up to 5 minutes, every minute up to 10 minutes, and every 5 minutes up to 30 minutes. The slider snaps to each step, and the change applies right away.
 - **Start automatically**: how long the Mac must be idle before the slideshow starts, from 1 minute to 1 hour, or **Never**. It applies right away, with no restart.
 - **Play for**: how long the slideshow plays before the Mac's screen saver (or display sleep) takes over, from 5 minutes to 4 hours, or **Until I press Esc**. It counts from when the slideshow started and applies right away.

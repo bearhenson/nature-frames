@@ -1,4 +1,4 @@
-// Music from Spotify (Settings › Music): a Spotify playlist plays while the
+// Music from Spotify (Settings › Play music from Spotify): a Spotify playlist plays while the
 // slideshow does, one for the usual photos and another for Zen mode, with
 // shuffle if you like. It works the Spotify app on this Mac (AppleScript,
 // through /usr/bin/osascript), not Spotify's Web API, so it works with a free
@@ -67,7 +67,7 @@ final class Spotify {
     /// and none during the sleep hours.
     private var wanted: String? {
         let s = Settings.shared
-        guard !Bedtime.shared.asleep else { return nil }
+        guard s.spotifyOn, !Bedtime.shared.asleep else { return nil }
         let uri = s.zenMode ? s.spotifyZenPlaylist : s.spotifyPlaylist
         return uri.isEmpty ? nil : uri
     }

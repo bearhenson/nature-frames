@@ -136,6 +136,13 @@ final class Settings {
         set { d.set(newValue, forKey: "ZenVolume"); post(Zen.changed) }
     }
 
+    /// Music from Spotify, on or off (off at first). The links are kept
+    /// while it's off, for next time.
+    var spotifyOn: Bool {
+        get { d.bool(forKey: "SpotifyOn") }
+        set { d.set(newValue, forKey: "SpotifyOn"); post(Spotify.changed) }
+    }
+
     /// Music from Spotify: the playlist (or album) for the usual slideshow,
     /// as a Spotify URI ("spotify:playlist:<id>"), or "" for none.
     var spotifyPlaylist: String {
