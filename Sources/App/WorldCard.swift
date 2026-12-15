@@ -111,6 +111,36 @@ enum WorldCard {
         return "\(time) there · \(amount) \(diff > 0 ? "ahead" : "behind")"
     }
 
+    // MARK: Place names
+
+    /// Places found by name, for photos whose photographer named the place
+    /// but Unsplash has no coordinates for it (Unsplash sends 0,0 or none
+    /// for many). nil means "looked, not found", so no name is asked twice.
+    private static var found: [String: CLLocationCoordinate2D?] = [:]
+    private static let nameGeocoder = CLGeocoder()
+    private static var lastNameLookup = Date.distantPast
+
+    /// Finds a place name on the map with Apple's geocoder (free, no
+    /// Unsplash requests), at most once every 3 seconds. Calls `done` on the
+    /// main thread only when the place was found.
+    static func coordinates(for name: String, done: @escaping (CLLocationCoordinate2D) -> Void) {
+        if let known = found[name] {
+            if let c = known { done(c) }
+            return
+        }
+        guard Date().timeIntervalSince(lastNameLookup) > 3, !nameGeocoder.isGeocoding else { return }
+        lastNameLookup = Date()
+        nameGeocoder.geocodeAddressString(name) { marks, error in
+            let c = marks?.first?.location?.coordinate
+            DispatchQueue.main.async {
+                // A network failure isn't "not found": try again another time.
+                if c == nil, let error = error as? CLError, error.code == .network { return }
+                found[name] = c
+                if let c { done(c) }
+            }
+        }
+    }
+
     // MARK: Map
 
     private static let maps = NSCache<NSString, NSImage>()

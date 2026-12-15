@@ -368,8 +368,10 @@ final class CreditView: NSView {
             }
             link.action = { [weak self] in self?.onOpen?(maps) }
             stack.setCustomSpacing(8 * s, after: byline)
-            if !place.guessed, let lat = place.latitude, let lng = place.longitude {
+            if !place.guessed {
                 // Where in the world: a small map with a pin, and the time there.
+                // When Unsplash has no coordinates for the place the
+                // photographer named, the place is looked up by name first.
                 let lines = NSStackView(views: [link])
                 lines.orientation = .vertical
                 lines.alignment = .leading
@@ -380,20 +382,6 @@ final class CreditView: NSView {
                                         accessibility: "Local time there: \(time)")
                     line.isPassive = true
                     return line
-                }
-                if let time = WorldCard.localTime(latitude: lat, longitude: lng, country: place.country) {
-                    var line = timeLine(time)
-                    lines.addArrangedSubview(line)
-                    let id = photo.id
-                    WorldCard.lookUpZone(latitude: lat, longitude: lng) { [weak self, weak lines] zone in
-                        let exact = WorldCard.localTime(in: zone)
-                        guard let self, let lines, self.shownID == id, exact != time else { return }
-                        let better = timeLine(exact)
-                        lines.removeArrangedSubview(line)
-                        line.removeFromSuperview()
-                        lines.addArrangedSubview(better)
-                        line = better
-                    }
                 }
                 let mapSize = CGSize(width: 118 * s, height: 74 * s)
                 let map = NSImageView()
@@ -416,13 +404,37 @@ final class CreditView: NSView {
                 stack.addArrangedSubview(row)
                 lastLine = row
                 let id = photo.id
-                WorldCard.map(latitude: lat, longitude: lng, size: mapSize,
-                              scale: window?.backingScaleFactor ?? 2) { [weak self, weak map] image in
-                    guard let self, let map, let image, self.shownID == id else { return }
-                    map.image = image
-                    map.alphaValue = 0
-                    map.isHidden = false
-                    NSAnimationContext.runAnimationGroup { $0.duration = 0.5; map.animator().alphaValue = 1 }
+                let scale = window?.backingScaleFactor ?? 2
+                func fill(_ lat: Double, _ lng: Double) {
+                    if let time = WorldCard.localTime(latitude: lat, longitude: lng, country: place.country) {
+                        var line = timeLine(time)
+                        lines.addArrangedSubview(line)
+                        WorldCard.lookUpZone(latitude: lat, longitude: lng) { [weak self, weak lines] zone in
+                            let exact = WorldCard.localTime(in: zone)
+                            guard let self, let lines, self.shownID == id, exact != time else { return }
+                            let better = timeLine(exact)
+                            lines.removeArrangedSubview(line)
+                            line.removeFromSuperview()
+                            lines.addArrangedSubview(better)
+                            line = better
+                        }
+                    }
+                    WorldCard.map(latitude: lat, longitude: lng, size: mapSize,
+                                  scale: scale) { [weak self, weak map] image in
+                        guard let self, let map, let image, self.shownID == id else { return }
+                        map.image = image
+                        map.alphaValue = 0
+                        map.isHidden = false
+                        NSAnimationContext.runAnimationGroup { $0.duration = 0.5; map.animator().alphaValue = 1 }
+                    }
+                }
+                if let lat = place.latitude, let lng = place.longitude {
+                    fill(lat, lng)
+                } else {
+                    WorldCard.coordinates(for: place.name) { [weak self, weak lines] c in
+                        guard let self, lines != nil, self.shownID == id else { return }
+                        fill(c.latitude, c.longitude)
+                    }
                 }
             } else {
                 stack.addArrangedSubview(link)
