@@ -1,6 +1,6 @@
 # Nature Frames 🏔️
 
-A full-screen photo slideshow for the Mac that streams beautiful photos from [Unsplash](https://unsplash.com/?utm_source=nature_frames&utm_medium=referral). It starts by itself when your Mac sits idle, keeps each photo front and center, and lets you jump to the photographer's work on Unsplash when something inspires you. Tick **[Zen mode](#zen-mode)** for calming photos at a slower pace, with soothing sound.
+A full-screen photo slideshow for the Mac that streams beautiful photos from [Unsplash](https://unsplash.com/?utm_source=nature_frames&utm_medium=referral). It starts by itself when your Mac sits idle, keeps each photo front and center, and lets you jump to the photographer's work on Unsplash when something inspires you. Tick **[Zen mode](#zen-mode)** for calming photos at a slower pace, with soothing sound. Play your own **[Spotify playlist](#music-from-spotify)** with it if you like, even with a free account.
 
 Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly request limit has been used up, the slideshow keeps going with photos from a **small cache on your Mac** (see [Offline and over the limit](#offline-and-over-the-limit)).
 
