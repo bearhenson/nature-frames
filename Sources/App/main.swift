@@ -57,6 +57,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             windows.append(w)
             views.append(v)
         }
+        // ← can go back through the photos shown last time, on the main display.
+        views.first?.restoreHistory()
         if Settings.shared.spanDisplays && views.count > 1 {
             // One photo across every display: the main display leads.
             let union = NSScreen.screens.map(\.frame).reduce(NSRect.null) { $0.union($1) }
@@ -147,6 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ note: Notification) {
         Spotify.shared.stop()   // when the Mac's screen saver, lock or sleep takes over
+        PhotoHistory.shared.flush()  // the ← history, for next time
         releaseAssertion()
         NSApp.presentationOptions = []
     }

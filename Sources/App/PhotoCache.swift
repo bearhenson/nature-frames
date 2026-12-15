@@ -4,7 +4,8 @@
 //
 // Keeps the most recent `maxPhotos` photos (images sized for this Mac's
 // screen, plus each photo's Unsplash details for the credit and links) in
-// ~/Library/Caches/Nature Frames/Photos. The oldest go first. macOS may
+// ~/Library/Caches/Nature Frames/Photos. The oldest go first, but never one
+// still in the ← history (PhotoHistory), which shares these images. macOS may
 // also clear it when disk space runs low; it simply fills up again.
 
 import Foundation
@@ -16,6 +17,9 @@ final class PhotoCache {
     /// seconds a photo), so 100 covers a few sessions without obvious repeats.
     /// About 1.5 to 2.5 MB each: roughly 150 to 250 MB in all.
     static let maxPhotos = 100
+    /// Room for the photos fetched ahead and not shown yet, so they don't
+    /// push out the history's images: at most 100 + 5 photos.
+    static let notYetShown = 5
 
     private struct Entry {
         let id: String
@@ -106,8 +110,16 @@ final class PhotoCache {
     func store(_ photo: UPhoto, imageData data: Data) {
         guard !has(photo.id) else { return }
         entries.append(Entry(id: photo.id, topic: photo.sourceTopic, json: photo.json))
+        // The oldest go first, except photos still in the ← history (see
+        // PhotoHistory) and the few just fetched and not shown yet.
         var dropped: [String] = []
-        while entries.count > Self.maxPhotos { dropped.append(entries.removeFirst().id) }
+        let keep = PhotoHistory.shared.ids
+        let fresh = Set(entries.suffix(Self.notYetShown).map(\.id))
+        while entries.count > Self.maxPhotos,
+              let i = entries.firstIndex(where: { !keep.contains($0.id) && !fresh.contains($0.id) }) {
+            dropped.append(entries.remove(at: i).id)
+        }
+        while entries.count > Self.maxPhotos + Self.notYetShown { dropped.append(entries.removeFirst().id) }
         let index = entries.map { e -> [String: Any] in
             var d: [String: Any] = ["id": e.id, "photo": e.json]
             if let t = e.topic { d["topic"] = t }

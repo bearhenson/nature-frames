@@ -42,11 +42,11 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - Cached photos from your chosen categories play first, and each one keeps its credit, location and links.
 - As soon as Unsplash is available again, fresh photos take over by themselves.
 - The cache fills as you watch, so a brand-new install has nothing to fall back on until it has shown some photos.
-- It takes about 150 to 250 MB, in `~/Library/Caches/Nature Frames`. The oldest photos drop out as new ones are added, macOS may clear it if disk space runs low, and `./uninstall.sh` removes it.
+- It takes about 150 to 250 MB, in `~/Library/Caches/Nature Frames`. The same copies serve going back with ←. The oldest photos drop out as new ones are added, macOS may clear it if disk space runs low, and `./uninstall.sh` removes it.
 
 ### Keyboard and mouse
 - **L** adds the photo on screen to Favorites, or removes it.
-- **← and →** go to the previous and next photo. The last 12 photos on each screen are kept for going back.
+- **← and →** go to the previous and next photo. The **last 100 photos** are kept for going back, **even after the app closes**: open Nature Frames again and ← steps back through the photos from last time (on the main display, when there are several), with their credit and links. Going back reads the photos from the cache on the Mac, so it costs no Unsplash requests and works offline.
 - **The ‹ and › buttons** at the left and right edges of the screen do the same with a click. They show with the other controls, and ‹ is dimmed when there's no earlier photo to go back to.
 - **Space** pauses the slideshow: the photo stays and holds still, and a **Paused** badge shows in the middle of the screen, then a small "Paused · Space to resume" pill stays in the top-left corner. Press Space again and a **Resuming** badge shows as the slideshow carries on. ← and → still browse while paused.
 - **The Pause button** (❚❚) sits in the **middle of the screen**, like a video player's, and shows and fades with the other controls. It does the same as Space, and turns into ▶ Play while paused.

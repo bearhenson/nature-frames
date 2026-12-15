@@ -567,10 +567,20 @@ final class SlideshowView: NSView {
     }
 
     private var current: Feed.Item?
-    /// Photos already shown on this screen, for the arrow keys.
-    private var shown: [Feed.Item] = []
+    /// A photo already shown, for the arrow keys. Only the last few keep
+    /// their image in memory; older ones read it back from PhotoCache.
+    private struct Past {
+        let photo: UPhoto
+        let focus: CGPoint?
+        var image: CGImage?
+    }
+    /// Photos already shown on this screen, for the arrow keys. The main
+    /// screen starts with the ones remembered from last time (PhotoHistory).
+    private var shown: [Past] = []
     private var shownIndex = -1
-    private let shownLimit = 12
+    private let shownLimit = PhotoHistory.maxPhotos
+    private let imagesInMemory = 8
+    private var loadingPast = false
     private var loadingNext = false
     private var running = false
     private var advanceTimer: Timer?
@@ -883,10 +893,10 @@ final class SlideshowView: NSView {
     /// with ←), otherwise a new one from the feed.
     private func advance() {
         if let leader { return leader.advance() }
-        guard running, !Bedtime.shared.asleep else { return }
+        guard running, !Bedtime.shared.asleep, !loadingPast else { return }
         if shownIndex < shown.count - 1 {
             shownIndex += 1
-            show(shown[shownIndex])
+            showPast(backward: false)
             return
         }
         guard !loadingNext else { return }
@@ -895,10 +905,65 @@ final class SlideshowView: NSView {
             guard let self else { return }
             self.loadingNext = false
             guard self.running else { return }
-            self.shown.append(item)
+            self.shown.append(Past(photo: item.photo, focus: item.focus, image: item.image))
             if self.shown.count > self.shownLimit { self.shown.removeFirst(self.shown.count - self.shownLimit) }
             self.shownIndex = self.shown.count - 1
+            self.forgetOldImages()
+            PhotoHistory.shared.record(item.photo, focus: item.focus)
             self.show(item)
+        }
+    }
+
+    /// Starts this screen's ← history with the photos shown last time.
+    /// Called once, on the main screen, before `start`.
+    func restoreHistory() {
+        shown = PhotoHistory.shared.photos().map { Past(photo: $0.photo, focus: $0.focus, image: nil) }
+        shownIndex = shown.count  // none on screen yet: ← shows the last one
+    }
+
+    /// Keeps only the images near the photo on screen in memory (each is
+    /// tens of megabytes); the rest are read from the cache when needed.
+    private func forgetOldImages() {
+        for i in shown.indices where abs(i - shownIndex) > imagesInMemory && shown[i].image != nil {
+            shown[i].image = nil
+        }
+    }
+
+    /// Shows `shown[shownIndex]`, reading its image from the cache on disk
+    /// when it isn't in memory. A photo whose image is gone is skipped.
+    private func showPast(backward: Bool) {
+        let past = shown[shownIndex]
+        forgetOldImages()
+        if let image = past.image {
+            return show(Feed.Item(photo: past.photo, image: image, focus: past.focus), backward: backward)
+        }
+        guard !loadingPast else { return }
+        loadingPast = true
+        let id = past.photo.id
+        DispatchQueue.global(qos: .userInitiated).async {
+            let image: CGImage? = PhotoCache.shared.imageData(for: id).flatMap { d in
+                guard let src = CGImageSourceCreateWithData(d as CFData, nil) else { return nil }
+                return CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+            }
+            DispatchQueue.main.async {
+                self.loadingPast = false
+                guard self.running, let i = self.shown.firstIndex(where: { $0.photo.id == id }) else { return }
+                if let image {
+                    self.shown[i].image = image
+                    guard i == self.shownIndex else { return }  // moved on meanwhile
+                    self.show(Feed.Item(photo: past.photo, image: image, focus: past.focus), backward: backward)
+                } else {
+                    // Gone from the cache: drop it and take the next one along.
+                    self.shown.remove(at: i)
+                    if i <= self.shownIndex { self.shownIndex -= 1 }
+                    if backward {
+                        // (The photo on screen stays when there's nothing earlier.)
+                        if self.shownIndex >= 0 { self.showPast(backward: true) } else { self.shownIndex = 0; self.scheduleAdvance() }
+                    } else {
+                        self.advance()
+                    }
+                }
+            }
         }
     }
 
@@ -913,9 +978,9 @@ final class SlideshowView: NSView {
     /// Previous photo, from the last few shown on this screen.
     private func goBack() {
         if let leader { return leader.goBack() }
-        guard running, shownIndex > 0 else { return }
+        guard running, shownIndex > 0, !loadingPast else { return }
         shownIndex -= 1
-        show(shown[shownIndex], backward: true)
+        showPast(backward: true)
     }
 
     private func show(_ item: Feed.Item, backward: Bool = false) {
