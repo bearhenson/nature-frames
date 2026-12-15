@@ -24,6 +24,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Bedtime.shared.start(awake: CommandLine.arguments.contains("--now"))
         Weather.shared.start()   // only when a place is set in Settings
         ZenAudio.shared.update() // the Zen sound, when Zen mode has one
+        // While macOS asks (once) whether Nature Frames may control Spotify,
+        // the slideshow steps down a level so the question shows on top.
+        Spotify.shared.onAsking = { [weak self] asking in
+            guard let self else { return }
+            self.windows.forEach { $0.level = asking ? .normal : .screenSaver }
+            if !asking {
+                NSApp.activate(ignoringOtherApps: true)
+                self.windows.first?.makeKeyAndOrderFront(nil)
+            }
+        }
         // One feed for all screens, so each screen shows a different photo.
         let feed = Feed()
 
@@ -65,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         NSApp.activate(ignoringOtherApps: true)
         NSApp.presentationOptions = [.hideDock, .hideMenuBar]
+        Spotify.shared.update()  // a Spotify playlist, when one is chosen
         NSCursor.setHiddenUntilMouseMoves(true)
         keepDisplayAwake()
         NotificationCenter.default.addObserver(forName: Settings.playChanged, object: nil, queue: .main) {
@@ -114,6 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !closing else { return }
         closing = true
         ZenAudio.shared.stop(fade: 0.3)
+        Spotify.shared.stop()
         views.forEach { $0.stop() }
         windows.forEach { $0.orderOut(nil) }
         NSApp.presentationOptions = []
@@ -125,6 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !closing else { return }
         closing = true
         ZenAudio.shared.stop(fade: 0.4)
+        Spotify.shared.stop()
         views.forEach { $0.stop() }
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.4
@@ -133,6 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ note: Notification) {
+        Spotify.shared.stop()   // when the Mac's screen saver, lock or sleep takes over
         releaseAssertion()
         NSApp.presentationOptions = []
     }

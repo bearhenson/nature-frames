@@ -1,6 +1,6 @@
 // The Settings panel, shown over the slideshow from the gear button:
 // photo duration, idle start time, play time, Unsplash categories (topics), transition
-// and photo filter.
+// and photo filter, plus Zen mode and a Spotify playlist to play.
 // The access key field is hidden for now (see `showKeyField`); the key comes
 // from the project's .env file.
 
@@ -42,6 +42,12 @@ final class SettingsPanel: NSVisualEffectView {
     private let zenSoundPopup = NSPopUpButton()
     private let zenVolume = NSSlider()
     private var zenSoundRow = NSStackView()
+    private let spotifyField = NSTextField()
+    private let spotifyZenField = NSTextField()
+    private let spotifyShuffle = NSButton(checkboxWithTitle: "Shuffle", target: nil, action: nil)
+    private let spotifyNote = NSTextField(labelWithString: "")
+    private let spotifyCheck = NSButton(checkboxWithTitle: "Play music from Spotify", target: nil, action: nil)
+    private var spotifyRow = NSStackView()
     private let keyField = NSSecureTextField()
     private let keyStatus = NSTextField(labelWithString: "")
     private var applyTopicsWork: DispatchWorkItem?
@@ -163,6 +169,63 @@ final class SettingsPanel: NSVisualEffectView {
         stack.addArrangedSubview(zenBox)
         stack.setCustomSpacing(20 * s, after: zenBox)
         updateZen()
+
+        // Music from Spotify
+        for (field, uri, hint) in [(spotifyField, Settings.shared.spotifyPlaylist, "Playlist link"),
+                                   (spotifyZenField, Settings.shared.spotifyZenPlaylist, "Zen mode playlist link")] {
+            field.placeholderString = hint
+            field.stringValue = uri.isEmpty ? "" : SpotifyLink.web(uri)
+            field.font = .systemFont(ofSize: 12 * s)
+            field.lineBreakMode = .byTruncatingTail
+            field.cell?.sendsActionOnEndEditing = true
+            field.target = self
+            field.action = #selector(spotifyChanged(_:))
+            field.widthAnchor.constraint(equalToConstant: 175 * s).isActive = true
+        }
+        spotifyField.toolTip = "In Spotify, click ••• on a playlist › Share › Copy link to playlist, then paste it here. "
+            + "Leave it empty for no music."
+        spotifyZenField.toolTip = "Plays instead while Zen mode is on. Tip: set Zen mode's Sound to No sound "
+            + "to hear only the playlist."
+        spotifyShuffle.state = Settings.shared.spotifyShuffle ? .on : .off
+        spotifyShuffle.font = .systemFont(ofSize: 12.5 * s)
+        spotifyShuffle.target = self
+        spotifyShuffle.action = #selector(spotifyShuffleChanged)
+        spotifyShuffle.toolTip = "Play the songs in random order"
+        spotifyCheck.state = Settings.shared.spotifyOn ? .on : .off
+        spotifyCheck.font = .systemFont(ofSize: 13 * s, weight: .semibold)
+        spotifyCheck.target = self
+        spotifyCheck.action = #selector(spotifyOnChanged)
+        spotifyCheck.toolTip = "Plays your playlist while the slideshow plays, in the Spotify app on this Mac. "
+            + "Untick to turn the music off; your links are kept."
+        let spotifyAbout = NSTextField(labelWithString: "a playlist of yours, in the Spotify app · free accounts too")
+        spotifyAbout.font = .systemFont(ofSize: 11.5 * s)
+        spotifyAbout.textColor = .secondaryLabelColor
+        let spotifyHead = NSStackView(views: [spotifyCheck, spotifyAbout])
+        spotifyHead.spacing = 8 * s
+        spotifyHead.alignment = .firstBaseline
+        // Labels, so the two links can be told apart once pasted.
+        let usualLabel = NSTextField(labelWithString: "Playlist"), zenLabel = NSTextField(labelWithString: "Zen mode")
+        for l in [usualLabel, zenLabel] { l.font = .systemFont(ofSize: 12.5 * s) }
+        spotifyRow = NSStackView(views: [usualLabel, spotifyField, zenLabel, spotifyZenField, spotifyShuffle])
+        spotifyRow.setCustomSpacing(14 * s, after: spotifyField)
+        spotifyRow.setCustomSpacing(14 * s, after: spotifyZenField)
+        spotifyRow.edgeInsets = NSEdgeInsets(top: 0, left: 22 * s, bottom: 0, right: 0)
+        spotifyRow.spacing = 10 * s
+        spotifyRow.alignment = .centerY
+        spotifyNote.font = .systemFont(ofSize: 11.5 * s)
+        spotifyNote.textColor = .secondaryLabelColor
+        spotifyNote.lineBreakMode = .byTruncatingTail
+        spotifyNote.widthAnchor.constraint(lessThanOrEqualToConstant: 600 * s).isActive = true
+        let spotifyBox = NSStackView(views: [spotifyHead, spotifyRow, spotifyNote])
+        spotifyBox.orientation = .vertical
+        spotifyBox.alignment = .leading
+        spotifyBox.spacing = 8 * s
+        stack.addArrangedSubview(spotifyBox)
+        stack.setCustomSpacing(20 * s, after: spotifyBox)
+        NotificationCenter.default.addObserver(forName: Spotify.status, object: nil, queue: .main) { [weak self] _ in
+            self?.updateSpotifyNote()
+        }
+        updateSpotifyNote()
 
         // Duration
         stack.addArrangedSubview(header("Time on each photo"))
@@ -595,6 +658,50 @@ final class SettingsPanel: NSVisualEffectView {
         zenSoundRow.isHidden = !Settings.shared.zenMode
         zenVolume.isEnabled = Settings.shared.zenSound != .off
         updateDurationLabel()
+    }
+
+    @objc private func spotifyChanged(_ field: NSTextField) {
+        let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let uri = SpotifyLink.uri(from: text)
+        if !text.isEmpty && uri == nil {
+            spotifyNote.stringValue = "That isn't a Spotify playlist link. In Spotify: ••• › Share › Copy link to playlist."
+            spotifyNote.isHidden = false
+            return
+        }
+        field.stringValue = uri.map(SpotifyLink.web) ?? ""
+        if field === spotifyZenField {
+            if Settings.shared.spotifyZenPlaylist != (uri ?? "") { Settings.shared.spotifyZenPlaylist = uri ?? "" }
+        } else if Settings.shared.spotifyPlaylist != (uri ?? "") {
+            Settings.shared.spotifyPlaylist = uri ?? ""
+        }
+        updateSpotifyNote()
+    }
+
+    @objc private func spotifyOnChanged() {
+        Settings.shared.spotifyOn = spotifyCheck.state == .on
+        updateSpotifyNote()
+        if Settings.shared.spotifyOn && Settings.shared.spotifyPlaylist.isEmpty && Settings.shared.spotifyZenPlaylist.isEmpty {
+            window?.makeFirstResponder(spotifyField)
+        }
+    }
+
+    @objc private func spotifyShuffleChanged() {
+        Settings.shared.spotifyShuffle = spotifyShuffle.state == .on
+        Spotify.shared.applyShuffle()
+    }
+
+    /// The links and shuffle only while the music is on; a line under them
+    /// only when something needs saying.
+    private func updateSpotifyNote() {
+        let on = Settings.shared.spotifyOn
+        spotifyRow.isHidden = !on
+        let chosen = !Settings.shared.spotifyPlaylist.isEmpty || !Settings.shared.spotifyZenPlaylist.isEmpty
+        let text = !on ? nil
+            : !Spotify.installed ? "Spotify isn't installed on this Mac. Get it free from spotify.com/download."
+            : !chosen ? "Paste a playlist link: in Spotify, ••• on a playlist › Share › Copy link to playlist."
+            : Spotify.shared.problem
+        spotifyNote.stringValue = text ?? ""
+        spotifyNote.isHidden = text == nil
     }
 
     @objc private func durationChanged() {

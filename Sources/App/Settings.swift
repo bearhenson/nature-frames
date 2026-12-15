@@ -136,6 +136,32 @@ final class Settings {
         set { d.set(newValue, forKey: "ZenVolume"); post(Zen.changed) }
     }
 
+    /// Music from Spotify, on or off (off at first). The links are kept
+    /// while it's off, for next time.
+    var spotifyOn: Bool {
+        get { d.bool(forKey: "SpotifyOn") }
+        set { d.set(newValue, forKey: "SpotifyOn"); post(Spotify.changed) }
+    }
+
+    /// Music from Spotify: the playlist (or album) for the usual slideshow,
+    /// as a Spotify URI ("spotify:playlist:<id>"), or "" for none.
+    var spotifyPlaylist: String {
+        get { d.string(forKey: "SpotifyPlaylist") ?? "" }
+        set { d.set(newValue, forKey: "SpotifyPlaylist"); post(Spotify.changed) }
+    }
+
+    /// The Spotify playlist for Zen mode, or "" for none.
+    var spotifyZenPlaylist: String {
+        get { d.string(forKey: "SpotifyZenPlaylist") ?? "" }
+        set { d.set(newValue, forKey: "SpotifyZenPlaylist"); post(Spotify.changed) }
+    }
+
+    /// Play the songs in random order (on at first).
+    var spotifyShuffle: Bool {
+        get { d.object(forKey: "SpotifyShuffle") == nil ? true : d.bool(forKey: "SpotifyShuffle") }
+        set { d.set(newValue, forKey: "SpotifyShuffle") }
+    }
+
     /// Words the viewer added as their own categories ("lighthouses"), most
     /// recent first. Each is chosen as the category slug "search:<words>".
     var searches: [String] {

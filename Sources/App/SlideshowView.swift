@@ -1649,7 +1649,12 @@ final class SlideshowView: NSView {
             scheduleControlsHide(after: creditSeconds)
             return
         }
-        let panel = SettingsPanel(scale: s, feed: feed)
+        var panel = SettingsPanel(scale: s, feed: feed)
+        // Smaller on a short display, so all of it fits.
+        let tall = panel.fittingSize.height
+        if tall > bounds.height * 0.96 {
+            panel = SettingsPanel(scale: s * bounds.height * 0.94 / tall, feed: feed)
+        }
         panel.onClose = { [weak self] in self?.toggleSettings() }
         panel.translatesAutoresizingMaskIntoConstraints = false
         panel.alphaValue = 0
