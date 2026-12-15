@@ -66,6 +66,7 @@ The same list is kept in both repos' `ROADMAP.md`. Ranked roughly by how much jo
 
 **Calm: the screen-saver feeling**
 - [x] **Nature sounds** (Both): done as Zen mode's sound (ocean waves, gentle rain, soft tones), generated as it plays rather than recorded loops, plus birdsong over a breeze and lo-fi beats (also generated).
+- [x] **Your own music** (Mac): a Spotify playlist during the slideshow, another for Zen mode, with shuffle, played in the Spotify app on the Mac so free accounts work (no Spotify Web API).
 - [x] **Zen mode** (Both; Mac: nature-frames#16; Web: nature-frames-web#7): calming photos (water, greenery, wide views), a slower pace and calming sound, chosen from [research on what soothes people](docs/zen-mode-research.md).
 - [ ] **Time of day and seasons** (Both; Web done: nature-frames-web#5; Mac to do): sunrise photos in the morning, starry skies and the Moon at night, autumn leaves in October and snow in December. Built from search words the apps already use, so no extra requests.
 - [ ] **Night mode** (Both; Web done: nature-frames-web#4; Mac has "Sleep overnight" instead, to do): after a chosen hour, dim the photos and pick darker scenes, for a bedside photo frame or an iPad on the kitchen counter.

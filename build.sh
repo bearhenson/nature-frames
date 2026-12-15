@@ -48,6 +48,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSAppleEventsUsageDescription</key><string>Nature Frames plays the Spotify playlist you chose in Settings while the slideshow runs.</string>
 </dict></plist>
 PLIST
 
