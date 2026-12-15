@@ -417,6 +417,12 @@ final class TopicStore {
         slug.hasPrefix(Settings.searchPrefix) ? String(slug.dropFirst(Settings.searchPrefix.count)) : nil
     }
 
+    /// A search shown like the built-in categories: "misty forests" -> "Misty Forests".
+    /// Only first letters change; searches are saved (and searched) in lowercase.
+    static func titleCase(_ words: String) -> String {
+        words.split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+    }
+
     /// Words to search for a category ("Fashion & Beauty" -> "fashion beauty").
     func searchTerm(for slug: String) -> String {
         if let words = Self.searchWords(slug) { return words }
@@ -427,7 +433,7 @@ final class TopicStore {
 
     /// The topic's name, or one made from its slug ("street-photography" -> "Street Photography").
     func title(for slug: String) -> String? {
-        if let words = Self.searchWords(slug) { return words.prefix(1).uppercased() + words.dropFirst() }
+        if let words = Self.searchWords(slug) { return Self.titleCase(words) }
         return topics.first { $0.slug == slug }?.title ?? slug.replacingOccurrences(of: "-", with: " ").capitalized
     }
 }
