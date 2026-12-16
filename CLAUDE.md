@@ -47,3 +47,6 @@ The owner isn't a Swift developer. So:
 2. Make the change, update `README.md` if a feature changed, then run `./build.sh` to check it compiles.
 3. Run `./install.sh` and open Nature Frames to try it. `NF_OPEN_SETTINGS=1 "/Applications/Nature Frames.app/Contents/MacOS/Nature Frames"` opens Settings at launch, and `NF_TEST_SAVE=1` presses Save on the first photo. Test runs take over the whole screen, so keep them short and don't start them while the owner is using the Mac without saying so first.
 4. Commit with a clear message and open a pull request.
+
+## Docs live in Notion
+The Markdown docs in this repo (README, CLAUDE.md, ROADMAP, `docs/`) are mastered in Notion, in Scott's **Claude Projects › Project Docs** database, where he reads and edits them. At the start of a session that changes this project, pull his Notion edits into the files; before committing, push your own doc changes back to Notion and commit the docs with the work. On Scott's Mac, follow `~/Projects/.notion-sync/SYNC.md`. Elsewhere (a cloud session), use the Notion connector: query Project Docs for this project and bring in any page edited since the file's last commit.
