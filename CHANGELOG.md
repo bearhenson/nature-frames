@@ -4,6 +4,9 @@ Changes people can see, newest first. Pale Blue is built from `main` with no ver
 
 ## 2026-12-17
 
+### Added
+- A check on pull requests that flags code changes without a CHANGELOG line (add the `no changelog` label for changes nobody will notice).
+
 ### Changed
 - Renamed from Nature Frames to Pale Blue, with a new logo, app icon and brand guidelines. Settings, Favorites and links carry over, and the old folders move to "Pale Blue" on first launch.
 
