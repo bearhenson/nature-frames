@@ -1589,7 +1589,7 @@ final class SlideshowView: NSView {
     // MARK: Saving
 
     /// Saves the photo on screen (full size, plus a Markdown note with its
-    /// credits and links) to ~/Downloads/Nature Frames.
+    /// credits and links) to ~/Downloads/Pale Blue.
     private func saveCurrent() {
         guard let photo = current?.photo, !saving else { return }
         saving = true
@@ -1605,7 +1605,7 @@ final class SlideshowView: NSView {
             steppedBack = true
             NSApp.windows.forEach { $0.level = .normal }
             NSApp.presentationOptions = []
-            self.showSaveNote("Allow Nature Frames to use your Downloads folder to save", for: nil)
+            self.showSaveNote("Allow Pale Blue to use your Downloads folder to save", for: nil)
         }
         Saver.save(photo, writing: {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: reveal)
@@ -1623,7 +1623,7 @@ final class SlideshowView: NSView {
             switch outcome {
             case .saved:
                 self.saveButton.setSymbol("checkmark", accessibility: "Saved")
-                self.showSaveNote("Saved to Downloads › Nature Frames", for: 3)
+                self.showSaveNote("Saved to Downloads › Pale Blue", for: 3)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
                     self?.saveButton.setSymbol("arrow.down.to.line", accessibility: "Save this photo to Downloads")
                 }

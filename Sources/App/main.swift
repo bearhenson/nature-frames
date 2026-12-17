@@ -1,4 +1,4 @@
-// Nature Frames.app: a full-screen, clickable slideshow of photos streamed from Unsplash.
+// Pale Blue.app: a full-screen, clickable slideshow of photos streamed from Unsplash.
 // Move the mouse to reveal links; click one to open Unsplash in the default
 // browser. ← and → go to the previous and next photo; Esc closes.
 
@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Bedtime.shared.start(awake: CommandLine.arguments.contains("--now"))
         Weather.shared.start()   // only when a place is set in Settings
         ZenAudio.shared.update() // the Zen sound, when Zen mode has one
-        // While macOS asks (once) whether Nature Frames may control Spotify,
+        // While macOS asks (once) whether Pale Blue may control Spotify,
         // the slideshow steps down a level so the question shows on top.
         Spotify.shared.onAsking = { [weak self] asking in
             guard let self else { return }
@@ -109,7 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if assertion == 0 {
             IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleDisplaySleep as CFString,
                                         IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                        "Nature Frames slideshow" as CFString, &assertion)
+                                        "Pale Blue slideshow" as CFString, &assertion)
         }
         guard left.isFinite else { return }  // "Until I press Esc"
         let w = DispatchWorkItem { [weak self] in self?.releaseAssertion() }
@@ -154,6 +154,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.presentationOptions = []
     }
 }
+
+Rebrand.migrateFolders()   // before anything reads its folders
 
 let app = NSApplication.shared
 let delegate = AppDelegate()

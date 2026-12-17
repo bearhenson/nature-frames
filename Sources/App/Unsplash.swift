@@ -155,10 +155,10 @@ final class Unsplash {
 
     // MARK: Access key
 
-    /// ~/Library/Application Support/Nature Frames/access_key
+    /// ~/Library/Application Support/Pale Blue/access_key
     static var keyFile: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("Nature Frames/access_key")
+        return base.appendingPathComponent("Pale Blue/access_key")
     }
 
     /// The key typed in Settings, or else UNSPLASH_ACCESS_KEY from the .env

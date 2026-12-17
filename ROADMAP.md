@@ -22,7 +22,7 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] Photos fetched but not shown are kept for the next launch (fewer API requests)
 - [x] "Play for" in Settings: how long before the Mac's screen saver takes over
 - [x] Time on each photo in steps from 10 seconds to 30 minutes
-- [x] Save button: the full-size photo plus a Markdown note of credits and links, in Downloads › Nature Frames
+- [x] Save button: the full-size photo plus a Markdown note of credits and links, in Downloads › Pale Blue
 - [x] Two NASA categories: NASA (NASA sites), NASA's own imagery from NASA's APIs (Astronomy Picture of the Day, EPIC's whole Earth, the NASA Image Library), which can't be removed from the list; and NASA (Unsplash), NASA's Unsplash account
 - [x] Best-guess location (Claude Haiku) on request when a photo has none, clearly marked as a guess
 - [x] Smarter guesses: weigh the photographer's home, description, tags and related photos with the image, and show a confidence level
@@ -37,7 +37,7 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 ## 🎯 Milestone 1: Easier to share
 - [ ] Apply for Unsplash **production** access (higher rate limit) once the app is ready to share
 - [ ] A way for other people to install it without the Command Line Tools (a signed, notarized download)
-- [ ] An app icon
+- [x] An app icon (the Pale Blue mark, see BRAND.md)
 - [ ] A friendly first-run screen for adding an access key, replacing the hidden Settings field
 
 ## 🖼️ Milestone 2: The slideshow
@@ -61,28 +61,28 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 The same list is kept in both repos' `ROADMAP.md`. Ranked roughly by how much joy each adds for the effort. **Both**, **Mac** or **Web** says where it fits. Every idea keeps to the house rules: no per-photo or per-visitor Unsplash requests (the demo key allows 50 an hour, shared by both apps) and no paid APIs called from the public site.
 
 **Wonder: learning about the place**
-- [x] **"Where in the world" card** (Both; Mac: nature-frames#9; Web: a street map and the local time there): a small map pin or globe showing where the photo was taken, with the country and the local time there. Uses the location Unsplash already sends; no extra requests.
+- [x] **"Where in the world" card** (Both; Mac: pale-blue#9; Web: a street map and the local time there): a small map pin or globe showing where the photo was taken, with the country and the local time there. Uses the location Unsplash already sends; no extra requests.
 - [ ] **A sentence about the place** (Both): a short note from Wikipedia about the national park, mountain or city in the photo, on request. Wikipedia's API is free and needs no key.
 - [ ] **Your travels this week** (Both): a gentle tally kept on the device ("this week you visited 23 countries and 4 oceans") with a map of the places seen. Nothing leaves the device.
 
 **Calm: the screen-saver feeling**
 - [x] **Nature sounds** (Both): done as Zen mode's sound (ocean waves, gentle rain, soft tones), generated as it plays rather than recorded loops, plus birdsong over a breeze and lo-fi beats (also generated).
 - [x] **Your own music** (Mac): a Spotify playlist during the slideshow, another for Zen mode, with shuffle, played in the Spotify app on the Mac so free accounts work (no Spotify Web API).
-- [x] **Zen mode** (Both; Mac: nature-frames#16; Web: nature-frames-web#7): calming photos (water, greenery, wide views), a slower pace and calming sound, chosen from [research on what soothes people](docs/zen-mode-research.md).
-- [ ] **Time of day and seasons** (Both; Web done: nature-frames-web#5; Mac to do): sunrise photos in the morning, starry skies and the Moon at night, autumn leaves in October and snow in December. Built from search words the apps already use, so no extra requests.
-- [ ] **Night mode** (Both; Web done: nature-frames-web#4; Mac has "Sleep overnight" instead, to do): after a chosen hour, dim the photos and pick darker scenes, for a bedside photo frame or an iPad on the kitchen counter.
+- [x] **Zen mode** (Both; Mac: pale-blue#16; Web: pale-blue-web#7): calming photos (water, greenery, wide views), a slower pace and calming sound, chosen from [research on what soothes people](docs/zen-mode-research.md).
+- [ ] **Time of day and seasons** (Both; Web done: pale-blue-web#5; Mac to do): sunrise photos in the morning, starry skies and the Moon at night, autumn leaves in October and snow in December. Built from search words the apps already use, so no extra requests.
+- [ ] **Night mode** (Both; Web done: pale-blue-web#4; Mac has "Sleep overnight" instead, to do): after a chosen hour, dim the photos and pick darker scenes, for a bedside photo frame or an iPad on the kitchen counter.
 - [x] **Weather in the corner** (Both; Mac and Web done): the temperature and sky now at a place you choose, above the clock, from Open-Meteo (free, no key). Next: the weather *at the photo's location* in the "where in the world" line.
 - [x] **Sleep schedule** (Both; Mac and Web done): a black screen and no photo requests between chosen hours, then photos again in the morning, like Aura and Meural frames. Space shows photos anyway.
-- [x] **Smart drift** (Mac; done: nature-frames#8): drift and zoom toward the subject (the bird, the peak) using Apple's on-device Vision, instead of a random point.
+- [x] **Smart drift** (Mac; done: pale-blue#8): drift and zoom toward the subject (the bird, the peak) using Apple's on-device Vision, instead of a random point.
 
 **Beauty: better ways to see the photos**
 - [ ] **Colour moods** (Both): pick a mood such as "blues and greens" or "golden hour", using the colour Unsplash sends with each photo, from photos already fetched.
 - [ ] **Unsplash collections as categories** (Both): curated sets such as "Earth from above" or "National parks". One request per 30 photos, like the categories today.
-- [x] **One panorama across every display** (Mac; done: nature-frames#10): a wide photo spread across two or three screens side by side.
+- [x] **One panorama across every display** (Mac; done: pale-blue#10): a wide photo spread across two or three screens side by side.
 - [ ] **Photographer spotlight** (Both): now and then, a run of photos from one photographer, with a short "about the photographer" credit, to honour the people behind the photos.
 
 **Sharing and keeping**
-- [ ] **Favorites between the Mac and the web** (Both; Mac done: nature-frames#11; Web in progress: nature-frames-web#6): export your Favorites as a file or a link, and import them on the other version. No account needed.
+- [ ] **Favorites between the Mac and the web** (Both; Mac done: pale-blue#11; Web in progress: pale-blue-web#6): export your Favorites as a file or a link, and import them on the other version. No account needed.
 - [ ] **Photo of the day as the desktop wallpaper** (Mac), and as a share card (Web).
 - [ ] **Describe the photo** (Both): read Unsplash's own short description of the photo aloud with VoiceOver, and show it on request, for accessibility.
 
@@ -115,7 +115,7 @@ The same list is kept in both repos' `ROADMAP.md`. Free, openly licensed collect
 - **JAXA**: beautiful, but not openly licensed: its terms ask for permission for some uses, which doesn't suit a public app.
 
 ## ↔️ Parity: Mac app and website
-The same section is kept in both repos' `ROADMAP.md` (`bearhenson/nature-frames` and `bearhenson/nature-frames-web`). Update both when a gap closes.
+The same section is kept in both repos' `ROADMAP.md` (`bearhenson/pale-blue` and `bearhenson/pale-blue-web`). Update both when a gap closes.
 
 **Shared already:** the same 21 categories (Unsplash's featured topics plus a few extras and NASA), mixed in a shuffled turn; the same transitions, filters and time-on-photo steps; credit with photographer, photo, category and Google Maps links; where in the world (a small map and the local time there); ← → and ‹ › through earlier photos; Space or an on-screen button to pause; click the photo to fade the controls; ♥ Favorites (double-click, ♥ button or L; a Favorites category) with Export and Import between them; 👎 Not for me (hide a photo or a photographer) with Show them again; Edit list to take categories off; Zen mode (the same six calming searches, 30-second minimum, 4-second cross-fade, and the same generated ocean, rain and soft-tone sounds); weather from Open-Meteo with °F / °C by clicking; sleep overnight; a clock; download with a Markdown credits note; an offline fallback of the last 100 photos.
 
@@ -129,12 +129,12 @@ The same section is kept in both repos' `ROADMAP.md` (`bearhenson/nature-frames`
 
 **Gaps to close:**
 - [ ] Unsplash production access: both share one demo key (50 requests an hour), and the website's builder spends about 25 of them every 3 hours. Only the owner can apply, on the Unsplash developer dashboard.
-- [x] Clock or date overlay (Mac: nature-frames#6, web: nature-frames-web#3)
+- [x] Clock or date overlay (Mac: pale-blue#6, web: pale-blue-web#3)
 - [x] Web: Zen mode, weather, sleep overnight, 👎 Not for me, Edit list, click to fade, ‹ › buttons, where in the world (December 2026)
 - [ ] Mac: Night mode and "Right now" (time of day and season), like the website
-- [x] Mac: an on-screen Pause / Play button, like the website's (nature-frames#4)
-- [x] Mac: pan wide photos on portrait displays, like the website (nature-frames#5)
-- [x] Custom search term as a category: Mac (nature-frames#7); website through a small Cloudflare Worker that searches Unsplash with the key, keeps each word's photos for 6 hours, and stops while fewer than 30 requests are left in the hour
+- [x] Mac: an on-screen Pause / Play button, like the website's (pale-blue#4)
+- [x] Mac: pan wide photos on portrait displays, like the website (pale-blue#5)
+- [x] Custom search term as a category: Mac (pale-blue#7); website through a small Cloudflare Worker that searches Unsplash with the key, keeps each word's photos for 6 hours, and stops while fewer than 30 requests are left in the hour
 - [x] Same category list (they match; see above)
 
 ## 💡 Ideas parking lot

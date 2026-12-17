@@ -292,7 +292,7 @@ final class SettingsPanel: NSVisualEffectView {
         timing.alignment = .top
         timing.spacing = 20 * s
         stack.addArrangedSubview(timing)
-        let menuBarCheck = NSButton(checkboxWithTitle: "Nature Frames button in the menu bar, to start the slideshow any time",
+        let menuBarCheck = NSButton(checkboxWithTitle: "Pale Blue button in the menu bar, to start the slideshow any time",
                                     target: self, action: #selector(menuBarChanged(_:)))
         menuBarCheck.state = Settings.shared.menuBarIcon ? .on : .off
         menuBarCheck.font = .systemFont(ofSize: 12.5 * s)
@@ -323,7 +323,7 @@ final class SettingsPanel: NSVisualEffectView {
         let exportButton = NSButton(title: "Export ♥ Favorites", target: self, action: #selector(exportFavorites))
         let importButton = NSButton(title: "Import ♥ Favorites…", target: self, action: #selector(importFavorites))
         for b in [exportButton, importButton] { b.bezelStyle = .rounded; b.controlSize = .small }
-        exportButton.toolTip = "Saves your Favorites to Downloads › Nature Frames, to import on the website or another Mac"
+        exportButton.toolTip = "Saves your Favorites to Downloads › Pale Blue, to import on the website or another Mac"
         importButton.toolTip = "Adds the Favorites from a file exported by the website or another Mac"
         favoritesNote.font = .systemFont(ofSize: 11.5 * s)
         favoritesNote.textColor = .secondaryLabelColor
@@ -842,7 +842,7 @@ final class SettingsPanel: NSVisualEffectView {
         showTopics(TopicStore.shared.topics)
     }
 
-    /// Writes "Nature Frames Favorites.json" to Downloads › Nature Frames.
+    /// Writes "Pale Blue Favorites.json" to Downloads › Pale Blue.
     @objc private func exportFavorites() {
         guard !Favorites.shared.isEmpty else { return favoritesNote.stringValue = "No Favorites to export yet." }
         guard let data = Favorites.shared.exportData() else { return }
@@ -858,7 +858,7 @@ final class SettingsPanel: NSVisualEffectView {
                 DispatchQueue.main.async {
                     restore()
                     self.favoritesNote.stringValue = ok
-                        ? "Saved \(count) to Downloads › Nature Frames › \(Favorites.fileName)"
+                        ? "Saved \(count) to Downloads › Pale Blue › \(Favorites.fileName)"
                         : "Couldn't save to Downloads."
                 }
             }
@@ -871,7 +871,7 @@ final class SettingsPanel: NSVisualEffectView {
             let open = NSOpenPanel()
             open.allowedContentTypes = [.json]
             open.directoryURL = Saver.folder
-            open.message = "Choose a Nature Frames Favorites file, exported from the website or another Mac"
+            open.message = "Choose a Pale Blue Favorites file, exported from the website or another Mac"
             open.prompt = "Import"
             open.level = .modalPanel
             NSApp.activate(ignoringOtherApps: true)
@@ -884,7 +884,7 @@ final class SettingsPanel: NSVisualEffectView {
                         : "Added \(added) \(added == 1 ? "photo" : "photos") to Favorites."
                     TopicStore.shared.refresh { topics in self.showTopics(topics) }
                 } catch {
-                    self.favoritesNote.stringValue = "That isn't a Nature Frames Favorites file."
+                    self.favoritesNote.stringValue = "That isn't a Pale Blue Favorites file."
                 }
             }
         }

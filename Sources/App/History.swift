@@ -3,7 +3,7 @@
 //
 // Keeps the last `maxPhotos` photos shown, in order: each photo's Unsplash
 // details (or NASA's) and where its subject is, in
-// ~/Library/Caches/Nature Frames/Photos/history.json. The images themselves
+// ~/Library/Caches/Pale Blue/Photos/history.json. The images themselves
 // are PhotoCache's copies, which it keeps for as long as a photo is here.
 // No API requests: going back only reads the disk.
 
@@ -27,7 +27,7 @@ final class PhotoHistory {
 
     init() {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        url = caches.appendingPathComponent("Nature Frames/Photos/history.json")
+        url = caches.appendingPathComponent("Pale Blue/Photos/history.json")
         guard let data = try? Data(contentsOf: url),
               let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return }
         entries = list.compactMap { e in

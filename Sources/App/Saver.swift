@@ -1,4 +1,4 @@
-// Saves the photo on screen to ~/Downloads/Nature Frames: the full-size
+// Saves the photo on screen to ~/Downloads/Pale Blue: the full-size
 // image, plus a Markdown note with its title, links to it and related images
 // on Unsplash, the photographer's credit and profile, more photos in the
 // same category, and where it was taken.
@@ -17,7 +17,7 @@ enum Saver {
 
     static var folder: URL {
         FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Nature Frames", isDirectory: true)
+            .appendingPathComponent("Pale Blue", isDirectory: true)
     }
 
     /// Downloads the full-size photo and writes the image and its note.
@@ -82,7 +82,7 @@ enum Saver {
             owned ? "- **Rights:** © \(text(photo.photographer)). Ask them before using it beyond personal viewing."
                   : "- **Rights:** NASA images are generally free to use with credit; see [NASA's media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/).",
             "",
-            "_Saved from Nature Frames on \(day)._",
+            "_Saved from Pale Blue on \(day)._",
             "",
         ]
         return lines.joined(separator: "\n")
@@ -141,7 +141,7 @@ enum Saver {
             lines.append("- **Taken in:** [\(text(place.name))](\(maps.absoluteString)) (Google Maps)")
         } else if let (place, guess) = LocationGuesser.shared.guess(for: photo), let maps = place.mapsURL {
             var note = "- **Taken in (best guess):** [\(guess.lead) \(text(place.name))](\(maps.absoluteString)) (Google Maps), "
-                + "\(guess.confidenceText). The photographer gave no location; Nature Frames guessed it, so it may be wrong."
+                + "\(guess.confidenceText). The photographer gave no location; Pale Blue guessed it, so it may be wrong."
             if let clues = guess.clues, !clues.isEmpty {
                 note += " Clues: " + clues.map { text($0) }.joined(separator: "; ") + "."
             }
@@ -150,7 +150,7 @@ enum Saver {
         lines += [
             "- **License:** [Unsplash License](\(link("https://unsplash.com/license"))): free to use; credit appreciated",
             "",
-            "_Saved from Nature Frames on \(day)._",
+            "_Saved from Pale Blue on \(day)._",
             "",
         ]
         return lines.joined(separator: "\n")

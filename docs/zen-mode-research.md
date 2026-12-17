@@ -1,6 +1,6 @@
 # Zen mode: what the research says calms us
 
-*Written December 2026, when Zen mode was added to the Mac app ([pull request 16](https://github.com/bearhenson/nature-frames/pull/16)). How to use Zen mode is in the [README](../README.md#zen-mode).*
+*Written December 2026, when Zen mode was added to the Mac app ([pull request 16](https://github.com/bearhenson/pale-blue/pull/16)). How to use Zen mode is in the [README](../README.md#zen-mode).*
 
 ## The short version
 
@@ -44,7 +44,7 @@ The volume fades in gently, fades out when the slideshow ends, and the sound sta
 
 **Birdsong** and **lo-fi beats** were added later at the owner's request: birdsong because the research above finds it the most helpful sound for stress, and lo-fi beats because many people relax or focus with it. The beat is kept slow (72 a minute), soft and without words, since slow, relaxing music can help people recover from stress (for example [Thoma et al., 2013](https://pubmed.ncbi.nlm.nih.gov/23940541/), where relaxing music helped the stress system recover; the effect is modest). Both are composed by the app, like the others.
 
-No music or recordings are used, so there is nothing to license and no copyright risk: the app generates everything from noise and simple tones. It also means nothing is downloaded or streamed, and no Unsplash requests are spent. The code is `ZenSynth` in [`Sources/App/Zen.swift`](../Sources/App/Zen.swift). The [website](https://bearhenson.github.io/nature-frames-web/) has Zen mode too, with the same six searches and the same sounds made in the browser.
+No music or recordings are used, so there is nothing to license and no copyright risk: the app generates everything from noise and simple tones. It also means nothing is downloaded or streamed, and no Unsplash requests are spent. The code is `ZenSynth` in [`Sources/App/Zen.swift`](../Sources/App/Zen.swift). The [website](https://bearhenson.github.io/pale-blue-web/) has Zen mode too, with the same six searches and the same sounds made in the browser.
 
 ## Ideas for later
 
