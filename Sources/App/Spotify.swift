@@ -3,7 +3,7 @@
 // shuffle if you like. It works the Spotify app on this Mac (AppleScript,
 // through /usr/bin/osascript), not Spotify's Web API, so it works with a free
 // Spotify account and needs no Spotify login or key here. The first time,
-// macOS asks to let Nature Frames control Spotify.
+// macOS asks to let Pale Blue control Spotify.
 //
 // It never interrupts music you were already playing when the slideshow
 // started, and it pauses only what it started.
@@ -95,7 +95,7 @@ final class Spotify {
             }
             guard self.allowed() else {
                 DispatchQueue.main.async { if self.current == want { self.current = nil } }
-                return self.report("Allow Nature Frames to control Spotify: System Settings › Privacy & Security › Automation")
+                return self.report("Allow Pale Blue to control Spotify: System Settings › Privacy & Security › Automation")
             }
             if wasRunning, checkFirst, self.run(Self.stateScript)?.hasPrefix("playing") == true {
                 // Your own music is playing: leave it be.
@@ -133,12 +133,12 @@ final class Spotify {
         queue.async { [weak self] in _ = self?.run(Self.pauseScript) }
     }
 
-    /// Called with true while macOS asks whether Nature Frames may control
+    /// Called with true while macOS asks whether Pale Blue may control
     /// Spotify (the first time), and false after: the slideshow steps back
     /// meanwhile so the question isn't hidden behind the photos.
     var onAsking: ((Bool) -> Void)?
 
-    /// Whether macOS lets Nature Frames control Spotify, asking the first
+    /// Whether macOS lets Pale Blue control Spotify, asking the first
     /// time. Spotify must be open. Waits for the answer.
     private func allowed() -> Bool {
         let target = NSAppleEventDescriptor(bundleIdentifier: Self.bundleID)
@@ -204,7 +204,7 @@ final class Spotify {
         guard p.terminationStatus == 0 else {
             let e = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
             lastError = e.contains("-1743") || e.contains("Not authorized")
-                ? "Allow Nature Frames to control Spotify: System Settings › Privacy & Security › Automation"
+                ? "Allow Pale Blue to control Spotify: System Settings › Privacy & Security › Automation"
                 : "Spotify didn't play that playlist"
             return nil
         }

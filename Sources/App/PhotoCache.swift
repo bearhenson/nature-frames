@@ -4,7 +4,7 @@
 //
 // Keeps the most recent `maxPhotos` photos (images sized for this Mac's
 // screen, plus each photo's Unsplash details for the credit and links) in
-// ~/Library/Caches/Nature Frames/Photos. The oldest go first, but never one
+// ~/Library/Caches/Pale Blue/Photos. The oldest go first, but never one
 // still in the ← history (PhotoHistory), which shares these images. macOS may
 // also clear it when disk space runs low; it simply fills up again.
 
@@ -34,7 +34,7 @@ final class PhotoCache {
 
     init() {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        dir = caches.appendingPathComponent("Nature Frames/Photos", isDirectory: true)
+        dir = caches.appendingPathComponent("Pale Blue/Photos", isDirectory: true)
         indexURL = dir.appendingPathComponent("index.json")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         if let data = try? Data(contentsOf: indexURL),

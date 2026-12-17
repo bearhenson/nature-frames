@@ -1,9 +1,9 @@
-// natureframes-idle: runs in the background (as a LaunchAgent) and opens
-// Nature Frames.app once the Mac has been idle long enough. It also puts a
-// small Nature Frames button in the menu bar (unless turned off in
+// paleblue-idle: runs in the background (as a LaunchAgent) and opens
+// Pale Blue.app once the Mac has been idle long enough. It also puts a
+// small Pale Blue button in the menu bar (unless turned off in
 // Settings, "MenuBarIcon"), with Start Slideshow and Settings.
 //
-// Usage: natureframes-idle /path/to/Nature\ Frames.app [IDLE_SECONDS]
+// Usage: paleblue-idle /path/to/Nature\ Frames.app [IDLE_SECONDS]
 //
 // The idle time comes from the app's settings ("IdleSeconds" in the
 // local.natureframes preferences, set in the app's Settings panel), read
@@ -21,7 +21,7 @@ import IOKit.pwr_mgt
 
 let args = CommandLine.arguments
 guard args.count >= 2 else {
-    FileHandle.standardError.write("usage: natureframes-idle APP_PATH [IDLE_SECONDS]\n".data(using: .utf8)!)
+    FileHandle.standardError.write("usage: paleblue-idle APP_PATH [IDLE_SECONDS]\n".data(using: .utf8)!)
     exit(2)
 }
 let appURL = URL(fileURLWithPath: args[1])
@@ -108,6 +108,31 @@ func tick() {
 // MARK: - Menu-bar button
 
 final class MenuBar: NSObject, NSMenuDelegate {
+    /// The Pale Blue mark, drawn for the menu bar: a ring, a faint beam of
+    /// sunlight and the pale blue dot. A template image, so macOS tints it
+    /// to match the menu bar in light and dark mode.
+    static func markImage() -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { r in
+            NSColor.black.setStroke()
+            let ring = NSBezierPath(ovalIn: r.insetBy(dx: 1.6, dy: 1.6))
+            ring.lineWidth = 1.4
+            ring.stroke()
+            let beam = NSBezierPath()
+            beam.move(to: NSPoint(x: 4.2, y: 7.3))
+            beam.line(to: NSPoint(x: 13.8, y: 10.6))
+            beam.lineWidth = 1.1
+            beam.lineCapStyle = .round
+            NSColor.black.withAlphaComponent(0.45).setStroke()
+            beam.stroke()
+            NSColor.black.setFill()
+            NSBezierPath(ovalIn: NSRect(x: 9.0, y: 8.0, width: 3.8, height: 3.8)).fill()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Pale Blue"
+        return image
+    }
+
     private var item: NSStatusItem?
     private let status = NSMenuItem(title: "", action: nil, keyEquivalent: "")
 
@@ -117,10 +142,8 @@ final class MenuBar: NSObject, NSMenuDelegate {
         let wanted = (CFPreferencesCopyAppValue("MenuBarIcon" as CFString, domain) as? NSNumber)?.boolValue ?? true
         if wanted && item == nil {
             let i = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-            let image = NSImage(systemSymbolName: "mountain.2", accessibilityDescription: "Nature Frames")
-            image?.isTemplate = true
-            i.button?.image = image
-            i.button?.toolTip = "Nature Frames"
+            i.button?.image = MenuBar.markImage()
+            i.button?.toolTip = "Pale Blue"
             let menu = NSMenu()
             menu.delegate = self
             menu.addItem(withTitle: "Start Slideshow", action: #selector(start), keyEquivalent: "").target = self

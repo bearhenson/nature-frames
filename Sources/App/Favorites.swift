@@ -1,7 +1,7 @@
 // Favorites (♥): photos the viewer loved, for a "Favorites" slideshow.
 //
 // Only each photo's Unsplash details are kept (no images), in
-// ~/Library/Application Support/Nature Frames/favorites.json, so the list
+// ~/Library/Application Support/Pale Blue/favorites.json, so the list
 // survives cache clean-ups. Images still stream from Unsplash when shown
 // (the recent-photos cache covers them offline when it has a copy), and
 // showing favorites costs no API requests.
@@ -28,7 +28,7 @@ final class Favorites {
 
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let dir = support.appendingPathComponent("Nature Frames", isDirectory: true)
+        let dir = support.appendingPathComponent("Pale Blue", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         url = dir.appendingPathComponent("favorites.json")
         if let data = try? Data(contentsOf: url),
@@ -76,12 +76,12 @@ final class Favorites {
 
     // MARK: Moving Favorites between the Mac app and the website
     //
-    // Both versions read and write the same file ("Nature Frames
+    // Both versions read and write the same file ("Pale Blue
     // Favorites.json"): each photo's details in the website's compact form
     // (id, title, colour, size, image, page, photographer, location), plus
     // the category it came from. Importing adds the photos not already here.
 
-    static let fileName = "Nature Frames Favorites.json"
+    static let fileName = "Pale Blue Favorites.json"
     static let format = "nature-frames-favorites"
 
     /// The Favorites, newest first, in the shared file format.
@@ -92,7 +92,7 @@ final class Favorites {
             return p
         }
         let file: [String: Any] = [
-            "format": Self.format, "version": 1, "app": "Nature Frames for Mac",
+            "format": Self.format, "version": 1, "app": "Pale Blue for Mac",
             "exported": ISO8601DateFormatter().string(from: Date()), "favorites": list,
         ]
         return try? JSONSerialization.data(withJSONObject: file, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])

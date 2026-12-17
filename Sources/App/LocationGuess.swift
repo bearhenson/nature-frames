@@ -15,7 +15,7 @@
 // for example a close-up of a flower, there's no guess.
 //
 // Answers (including "no guess") are kept in
-// ~/Library/Caches/Nature Frames/guesses-v2.json, so a photo is never paid for
+// ~/Library/Caches/Pale Blue/guesses-v2.json, so a photo is never paid for
 // twice. Guesses from the first version (guesses.json) are kept; its "no
 // guess" answers are dropped, so those photos can be asked again with clues. Needs ANTHROPIC_API_KEY in the project's .env; without it, the link
 // doesn't appear.
@@ -80,7 +80,7 @@ final class LocationGuesser {
 
     private static var folder: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Nature Frames")
+            .appendingPathComponent("Pale Blue")
     }
     private static var file: URL { folder.appendingPathComponent("guesses-v2.json") }
 

@@ -180,7 +180,7 @@ final class Settings {
     static let searchPrefix = "search:"
 
     /// Seconds the Mac must be idle before the slideshow starts by itself;
-    /// 0 means never. Read by the natureframes-idle helper.
+    /// 0 means never. Read by the paleblue-idle helper.
     var idleSeconds: Double {
         get { d.object(forKey: "IdleSeconds") == nil ? 90 : d.double(forKey: "IdleSeconds") }
         set { d.set(newValue, forKey: "IdleSeconds"); d.synchronize() }
@@ -250,8 +250,8 @@ final class Settings {
         set { d.set(newValue.rawValue, forKey: "Clock"); post(Self.clockChanged) }
     }
 
-    /// The Nature Frames button in the menu bar (shown by the
-    /// natureframes-idle helper, which re-reads this every few seconds).
+    /// The Pale Blue button in the menu bar (shown by the
+    /// paleblue-idle helper, which re-reads this every few seconds).
     var menuBarIcon: Bool {
         get { d.object(forKey: "MenuBarIcon") == nil ? true : d.bool(forKey: "MenuBarIcon") }
         set { d.set(newValue, forKey: "MenuBarIcon"); d.synchronize() }
@@ -260,7 +260,7 @@ final class Settings {
     static let sleepChanged = Notification.Name("NatureFramesSleepChanged")
 
     /// Sleep overnight: a black screen between `sleepFrom` and `sleepUntil`.
-    /// Also read by the natureframes-idle helper, which doesn't start the
+    /// Also read by the paleblue-idle helper, which doesn't start the
     /// slideshow then.
     var sleepOn: Bool {
         get { d.bool(forKey: "SleepScheduleOn") }

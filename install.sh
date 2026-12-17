@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds and installs Nature Frames:
-#   /Applications/Nature Frames.app        full-screen slideshow streamed from Unsplash
+# Builds and installs Pale Blue:
+#   /Applications/Pale Blue.app        full-screen slideshow streamed from Unsplash
 #   ~/Library/LaunchAgents/local.natureframes.idle.plist
 #                                          opens the app after IDLE seconds idle,
 #                                          and shows the menu-bar button
@@ -16,7 +16,7 @@ cd "$(dirname "$0")"
 
 IDLE="${1:-}"
 LABEL=local.natureframes.idle
-APP_DEST="/Applications/Nature Frames.app"
+APP_DEST="/Applications/Pale Blue.app"
 AGENT="$HOME/Library/LaunchAgents/$LABEL.plist"
 ENV_FILE="$(pwd)/.env"
 
@@ -24,10 +24,13 @@ ENV_FILE="$(pwd)/.env"
 
 # Stop a running copy before replacing it.
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+pkill -x "Pale Blue" 2>/dev/null || true
+# Pale Blue was called Nature Frames: remove the old copy so only one is left.
 pkill -x "Nature Frames" 2>/dev/null || true
+rm -rf "/Applications/Nature Frames.app"
 
 rm -rf "$APP_DEST"
-cp -R "build/Nature Frames.app" "$APP_DEST"
+cp -R "build/Pale Blue.app" "$APP_DEST"
 codesign --force --deep --sign - "$APP_DEST" 2>&1 | grep -v "replacing existing signature" || true
 echo "Installed: $APP_DEST"
 
@@ -49,7 +52,7 @@ mkdir -p "$(dirname "$AGENT")"
 <plist version="1.0"><dict>
   <key>Label</key><string>$LABEL</string>
   <key>ProgramArguments</key><array>
-    <string>$APP_DEST/Contents/Library/Nature Frames Helper.app/Contents/MacOS/natureframes-idle</string>
+    <string>$APP_DEST/Contents/Library/Pale Blue Helper.app/Contents/MacOS/paleblue-idle</string>
     <string>$APP_DEST</string>
   </array>
   <key>RunAtLoad</key><true/>
