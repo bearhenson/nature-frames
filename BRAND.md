@@ -62,6 +62,6 @@ These are invisible to people using the apps, and changing them would lose setti
 - Mac: the settings domain and bundle IDs (`local.natureframes`, `local.natureframes.idle`), so Settings, Favorites, hidden photos and permissions carry over.
 - Both: the Unsplash referral tag (`utm_source=nature_frames`), which must match the app registered with Unsplash. Change it only together with the app name on Unsplash.
 - Both: the Favorites file format name (`nature-frames-favorites`), so files exported before the rename still import.
-- Web: the browser storage keys (`natureframes-web…`), so each visitor keeps their settings and Favorites, and the search Worker's name (`nature-frames-search`).
+- Web: the browser storage keys (`natureframes-web…`), so each visitor keeps their settings and Favorites.
 
 The Mac app moves its own folders (`~/Library/Application Support` and `~/Library/Caches`) to "Pale Blue" on its first launch after the rename. Photos saved before the rename stay in `~/Downloads/Nature Frames`.
