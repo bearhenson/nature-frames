@@ -121,7 +121,7 @@ The same section is kept in both repos' `ROADMAP.md` (`bearhenson/nature-frames`
 
 **Different on purpose:**
 - Mac only, because a web page can't: starts when the Mac is idle, "Play for" hand-over to the screen saver, the menu-bar button, one photo per display or one panorama across them, and smart drift toward the subject (Apple's Vision on the Mac). The Mac's map is Apple's satellite map; the web's is OpenStreetMap.
-- Mac only, because of cost on a public site: best-guess locations (they spend the owner's Anthropic credit) and your own search categories (each visitor's searches would need their own Unsplash requests).
+- Mac only, because of cost on a public site: best-guess locations (they spend the owner's Anthropic credit).
 - Web only: touch gestures, Home Screen app, full screen with F, keep-the-screen-awake timer, Night mode, and "Right now" (time of day and season).
 - Going back with ←: the Mac remembers the last 100 photos, even after the app closes; the website keeps the last 12 of the current visit.
 - Favorites and hidden photos are kept per device (the Mac app, and each browser), not synced; Favorites move with Export and Import.
@@ -134,7 +134,7 @@ The same section is kept in both repos' `ROADMAP.md` (`bearhenson/nature-frames`
 - [ ] Mac: Night mode and "Right now" (time of day and season), like the website
 - [x] Mac: an on-screen Pause / Play button, like the website's (nature-frames#4)
 - [x] Mac: pan wide photos on portrait displays, like the website (nature-frames#5)
-- [x] Custom search term as a category: Mac (nature-frames#7); not on the website, see above
+- [x] Custom search term as a category: Mac (nature-frames#7); website through a small Cloudflare Worker that searches Unsplash with the key, keeps each word's photos for 6 hours, and stops while fewer than 30 requests are left in the hour
 - [x] Same category list (they match; see above)
 
 ## 💡 Ideas parking lot
