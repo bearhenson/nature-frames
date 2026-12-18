@@ -8,6 +8,7 @@ Short notes on the big choices in Pale Blue: what we decided, why, and what it c
 | 0002 | `0002-stream-within-rate-limit.md`: stream photos within Unsplash's demo limit, with a small cache | Accepted |
 | 0003 | `0003-location-guess-on-click.md`: AI location guesses only when the viewer clicks | Accepted |
 | 0004 | `0004-keep-old-identifiers.md`: keep the Nature Frames identifiers after the rename | Accepted |
+| 0005 | `0005-close-button.md`: a ✕ close button as well as Esc | Accepted |
 
 ## Writing a new one
 
