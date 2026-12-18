@@ -1,12 +1,12 @@
 # Pale Blue architecture
 
-How the app is put together, as of 17 December 2026. The README describes every feature, and CLAUDE.md's Map says what each source file holds; this page is how the parts fit. Big choices and why we made them are in `docs/adr/`.
+How the app is put together, as of 18 December 2026. The README describes every feature, and CLAUDE.md's Map says what each source file holds; this page is how the parts fit. Big choices and why we made them are in `docs/adr/`; how it looks and behaves on screen is in `DESIGN.md`.
 
 ## The big picture
 
 Pale Blue is a native macOS app in Swift and AppKit, built with `swiftc` from the Command Line Tools (no Xcode project, no packages). It has two programs:
 
-- **The app** (`Sources/App/`): a full-screen slideshow of photos streamed from Unsplash and NASA, one window per display at screen-saver level, closed only by Esc.
+- **The app** (`Sources/App/`): a full-screen slideshow of photos streamed from Unsplash and NASA, one window per display at screen-saver level, closed only by Esc or the ✕ button.
 - **The idle helper** (`Sources/Watcher/`, `paleblue-idle`): a small background app run by a LaunchAgent. It watches for idle time, shows the menu-bar button, and opens the app.
 
 ## The parts
@@ -18,7 +18,7 @@ Pale Blue is a native macOS app in Swift and AppKit, built with `swiftc` from th
 | On disk | `PhotoCache.swift`, `History.swift`, `Favorites.swift`, `Hidden.swift` | The last 100 photos and upcoming ones, the ← history, ♥ Favorites, and 👎 hidden photos and photographers |
 | Around the photo | `Focus.swift`, `WorldCard.swift`, `Weather.swift`, `LocationGuess.swift`, `Saver.swift` | Smart drift toward the subject, the map and local time, weather, on-click location guesses, and saving a photo |
 | Modes | `Zen.swift`, `Bedtime.swift`, `Spotify.swift` | Zen mode and its synthesised sounds, the overnight sleep schedule, and Spotify playlists |
-| Settings | `Settings.swift`, `SettingsPanel.swift`, `Rebrand.swift` | Saved settings (`UserDefaults`, domain `local.natureframes`), the panel, and the one-time move of old Nature Frames folders |
+| Settings | `Settings.swift`, `SettingsPanel.swift`, `Rebrand.swift` | Saved settings (`UserDefaults`, domain `local.natureframes`), the panel (four tabs: Photos, Zen & Sound, Screen, Favorites), and the one-time move of old Nature Frames folders |
 | Build and install | `build.sh`, `install.sh`, `uninstall.sh` | Build into `build/`; install to `/Applications` with the LaunchAgent; remove it all |
 
 ## How a photo reaches the screen
