@@ -89,7 +89,7 @@ final class ZenAudio {
     /// during the sleep hours).
     func update() {
         let s = Settings.shared
-        let sound = s.zenMode && !Bedtime.shared.asleep ? s.zenSound : .off
+        let sound = (s.zenMode || s.soundOutsideZen) && !Bedtime.shared.asleep ? s.zenSound : .off
         guard sound != .off else { return stop() }
         stopWork?.cancel()
         stopWork = nil

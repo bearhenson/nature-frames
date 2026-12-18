@@ -54,6 +54,17 @@ final class SettingsPanel: NSVisualEffectView {
     /// Edit list: each category shows a remove button instead of a checkbox.
     private var editingTopics = false
     private let editTopicsButton = NSButton(title: "Edit list", target: nil, action: nil)
+    private let soundOutsideZenCheck = NSButton(checkboxWithTitle: "Play it outside Zen mode too", target: nil, action: nil)
+    /// The four tabs and their pages: Photos, Zen & Sound, Screen, Favorites.
+    private let tabControl = NSSegmentedControl(labels: ["Photos", "Zen & Sound", "Screen", "Favorites"],
+                                                trackingMode: .selectOne, target: nil, action: nil)
+    private let pages = (0..<4).map { _ in NSStackView() }
+    private let pagesBox = NSStackView()
+    /// Categories fold to one line that says what's chosen.
+    private let foldButton = NSButton()
+    private let topicsSummary = NSTextField(labelWithString: "")
+    private let topicsFold = NSStackView()
+    private let hiddenNone = NSTextField(labelWithString: "Nothing hidden. Use 👎 on a photo you'd rather not see.")
 
     init(scale: CGFloat, feed: Feed) {
         self.feed = feed
@@ -118,7 +129,25 @@ final class SettingsPanel: NSVisualEffectView {
         title.font = Style.serif(26 * s, .regular)
         title.textColor = .white
         stack.addArrangedSubview(title)
-        stack.setCustomSpacing(18 * s, after: title)
+        stack.setCustomSpacing(14 * s, after: title)
+
+        // Four tabs, as on the website: each part of Settings on its own page.
+        tabControl.target = self
+        tabControl.action = #selector(tabChanged)
+        tabControl.segmentDistribution = .fillEqually
+        tabControl.widthAnchor.constraint(equalToConstant: 600 * s).isActive = true
+        stack.addArrangedSubview(tabControl)
+        stack.setCustomSpacing(16 * s, after: tabControl)
+        for page in pages {
+            page.orientation = .vertical
+            page.alignment = .leading
+            page.spacing = 10 * s
+        }
+        let photosPage = pages[0], soundPage = pages[1], screenPage = pages[2], favoritesPage = pages[3]
+        pagesBox.orientation = .vertical
+        pagesBox.alignment = .leading
+        pages.forEach { pagesBox.addArrangedSubview($0) }
+        stack.addArrangedSubview(pagesBox)
 
         // Zen mode
         zenCheck.target = self
@@ -127,7 +156,7 @@ final class SettingsPanel: NSVisualEffectView {
         zenCheck.font = .systemFont(ofSize: 13 * s, weight: .semibold)
         zenCheck.toolTip = "Photos of calm water, forests, meadows and wide views, chosen because research finds "
             + "them the most restful. Each stays at least 30 seconds, with a slow cross-fade. "
-            + "Uses its own categories instead of the ones below."
+            + "Uses its own categories instead of the ones you chose."
         let zenNote = NSTextField(labelWithString: "calming water, greenery and wide views, slower, with soothing sound")
         zenNote.font = .systemFont(ofSize: 11.5 * s)
         zenNote.textColor = .secondaryLabelColor
@@ -162,12 +191,19 @@ final class SettingsPanel: NSVisualEffectView {
         zenRow.spacing = 8 * s
         zenRow.alignment = .firstBaseline
         zenRow.widthAnchor.constraint(lessThanOrEqualToConstant: 600 * s).isActive = true
-        let zenBox = NSStackView(views: [zenRow, zenSoundRow])
+        soundOutsideZenCheck.target = self
+        soundOutsideZenCheck.action = #selector(soundOutsideZenChanged)
+        soundOutsideZenCheck.state = Settings.shared.soundOutsideZen ? .on : .off
+        soundOutsideZenCheck.font = .systemFont(ofSize: 12.5 * s)
+        soundOutsideZenCheck.toolTip = "Hear the calming sound with any categories, not only in Zen mode"
+        let outsideRow = NSStackView(views: [soundOutsideZenCheck])
+        outsideRow.edgeInsets = NSEdgeInsets(top: 0, left: 22 * s, bottom: 0, right: 0)
+        let zenBox = NSStackView(views: [zenRow, zenSoundRow, outsideRow])
         zenBox.orientation = .vertical
         zenBox.alignment = .leading
         zenBox.spacing = 8 * s
-        stack.addArrangedSubview(zenBox)
-        stack.setCustomSpacing(20 * s, after: zenBox)
+        soundPage.addArrangedSubview(zenBox)
+        soundPage.setCustomSpacing(20 * s, after: zenBox)
         updateZen()
 
         // Music from Spotify
@@ -220,35 +256,11 @@ final class SettingsPanel: NSVisualEffectView {
         spotifyBox.orientation = .vertical
         spotifyBox.alignment = .leading
         spotifyBox.spacing = 8 * s
-        stack.addArrangedSubview(spotifyBox)
-        stack.setCustomSpacing(20 * s, after: spotifyBox)
+        soundPage.addArrangedSubview(spotifyBox)
         NotificationCenter.default.addObserver(forName: Spotify.status, object: nil, queue: .main) { [weak self] _ in
             self?.updateSpotifyNote()
         }
         updateSpotifyNote()
-
-        // Duration
-        stack.addArrangedSubview(header("Time on each photo"))
-        // The slider moves through the steps in Settings.durationSteps (its
-        // value is the step's position), so it snaps to each time.
-        let steps = Settings.durationSteps
-        durationSlider.minValue = 0
-        durationSlider.maxValue = Double(steps.count - 1)
-        durationSlider.numberOfTickMarks = steps.count
-        durationSlider.allowsTickMarkValuesOnly = true
-        durationSlider.doubleValue = Double(Settings.nearestDurationStep(Settings.shared.duration))
-        durationSlider.isContinuous = true
-        durationSlider.target = self
-        durationSlider.action = #selector(durationChanged)
-        durationSlider.controlSize = .regular
-        durationSlider.widthAnchor.constraint(equalToConstant: 460 * s).isActive = true
-        durationValue.font = .monospacedDigitSystemFont(ofSize: 13 * s, weight: .regular)
-        durationValue.textColor = .white
-        updateDurationLabel()
-        let durRow = NSStackView(views: [durationSlider, durationValue])
-        durRow.spacing = 14 * s
-        stack.addArrangedSubview(durRow)
-        stack.setCustomSpacing(20 * s, after: durRow)
 
         // Idle start and play time, side by side
         var choices = Settings.idleChoices
@@ -291,13 +303,13 @@ final class SettingsPanel: NSVisualEffectView {
         ])
         timing.alignment = .top
         timing.spacing = 20 * s
-        stack.addArrangedSubview(timing)
+        screenPage.addArrangedSubview(timing)
         let menuBarCheck = NSButton(checkboxWithTitle: "Pale Blue button in the menu bar, to start the slideshow any time",
                                     target: self, action: #selector(menuBarChanged(_:)))
         menuBarCheck.state = Settings.shared.menuBarIcon ? .on : .off
         menuBarCheck.font = .systemFont(ofSize: 12.5 * s)
-        stack.addArrangedSubview(menuBarCheck)
-        stack.setCustomSpacing(20 * s, after: menuBarCheck)
+        screenPage.addArrangedSubview(menuBarCheck)
+        screenPage.setCustomSpacing(20 * s, after: menuBarCheck)
 
         // Categories
         editTopicsButton.target = self
@@ -305,15 +317,40 @@ final class SettingsPanel: NSVisualEffectView {
         editTopicsButton.bezelStyle = .rounded
         editTopicsButton.controlSize = .small
         editTopicsButton.toolTip = "Remove categories you never use, so there are fewer to choose from"
-        let categoriesHead = NSStackView(views: [header("Categories", "Unsplash topics · ♥ Favorites: photos you loved · none checked shows any photo"),
-                                                 editTopicsButton])
-        categoriesHead.spacing = 12 * s
+        // Folded to one line that says what's chosen, until opened.
+        foldButton.bezelStyle = .disclosure
+        foldButton.setButtonType(.pushOnPushOff)
+        foldButton.title = ""
+        foldButton.state = Self.categoriesOpen ? .on : .off
+        foldButton.target = self
+        foldButton.action = #selector(foldChanged)
+        foldButton.toolTip = "Show or hide the list of categories"
+        // The word itself opens and closes the list too.
+        let categoriesTitle = NSButton(title: "Categories", target: self, action: #selector(toggleCategories))
+        categoriesTitle.isBordered = false
+        categoriesTitle.font = .systemFont(ofSize: 13 * s, weight: .semibold)
+        categoriesTitle.contentTintColor = .white
+        topicsSummary.font = .systemFont(ofSize: 11.5 * s)
+        topicsSummary.textColor = .secondaryLabelColor
+        topicsSummary.lineBreakMode = .byTruncatingTail
+        topicsSummary.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let categoriesHead = NSStackView(views: [foldButton, categoriesTitle, topicsSummary, NSView(), editTopicsButton])
+        categoriesHead.spacing = 6 * s
         categoriesHead.alignment = .centerY
-        stack.addArrangedSubview(categoriesHead)
+        categoriesHead.widthAnchor.constraint(equalToConstant: 600 * s).isActive = true
+        photosPage.addArrangedSubview(categoriesHead)
+        let topicsHelp = NSTextField(labelWithString: "Unsplash topics · ♥ Favorites: photos you loved · none checked shows any photo")
+        topicsHelp.font = .systemFont(ofSize: 11.5 * s)
+        topicsHelp.textColor = .secondaryLabelColor
+        topicsFold.orientation = .vertical
+        topicsFold.alignment = .leading
+        topicsFold.spacing = 10 * s
+        topicsFold.addArrangedSubview(topicsHelp)
         topicsBox.orientation = .vertical
         topicsBox.alignment = .leading
-        stack.addArrangedSubview(topicsBox)
-        stack.setCustomSpacing(20 * s, after: topicsBox)
+        topicsFold.addArrangedSubview(topicsBox)
+        photosPage.addArrangedSubview(topicsFold)
+        photosPage.setCustomSpacing(20 * s, after: topicsFold)
         let loading = NSTextField(labelWithString: "Loading categories from Unsplash…")
         loading.textColor = .secondaryLabelColor
         topicsBox.addArrangedSubview(loading)
@@ -338,12 +375,20 @@ final class SettingsPanel: NSVisualEffectView {
         hiddenNote.font = .systemFont(ofSize: 11.5 * s)
         hiddenNote.textColor = .secondaryLabelColor
         updateHidden()
-        let favRow = NSStackView(views: [exportButton, importButton, favoritesNote, NSView(), hiddenNote, unhideButton])
+        favoritesPage.addArrangedSubview(header("♥ Favorites", "move them to the website or another Mac"))
+        let favRow = NSStackView(views: [exportButton, importButton, favoritesNote])
         favRow.spacing = 8 * s
         favRow.alignment = .centerY
-        favRow.widthAnchor.constraint(equalToConstant: 600 * s).isActive = true
-        stack.addArrangedSubview(favRow)
-        stack.setCustomSpacing(20 * s, after: favRow)
+        favRow.widthAnchor.constraint(lessThanOrEqualToConstant: 600 * s).isActive = true
+        favoritesPage.addArrangedSubview(favRow)
+        favoritesPage.setCustomSpacing(20 * s, after: favRow)
+        favoritesPage.addArrangedSubview(header("Hidden with 👎", "photos and photographers you chose not to see"))
+        hiddenNone.font = .systemFont(ofSize: 12.5 * s)
+        hiddenNone.textColor = .secondaryLabelColor
+        let hiddenRow = NSStackView(views: [hiddenNone, hiddenNote, unhideButton])
+        hiddenRow.spacing = 10 * s
+        hiddenRow.alignment = .centerY
+        favoritesPage.addArrangedSubview(hiddenRow)
 
         // Your own category: any word, searched on Unsplash like the others.
         searchField.placeholderString = "Add your own: any word, such as lighthouses or foxes"
@@ -355,43 +400,62 @@ final class SettingsPanel: NSVisualEffectView {
         addButton.bezelStyle = .rounded
         let searchRow = NSStackView(views: [searchField, addButton])
         searchRow.spacing = 8 * s
-        stack.addArrangedSubview(searchRow)
-        stack.setCustomSpacing(20 * s, after: searchRow)
-        stack.setCustomSpacing(10 * s, after: topicsBox)
-        stack.setCustomSpacing(8 * s, after: favRow)
+        topicsFold.addArrangedSubview(searchRow)
+
+        // Duration
+        photosPage.addArrangedSubview(header("Time on each photo"))
+        // The slider moves through the steps in Settings.durationSteps (its
+        // value is the step's position), so it snaps to each time.
+        let steps = Settings.durationSteps
+        durationSlider.minValue = 0
+        durationSlider.maxValue = Double(steps.count - 1)
+        durationSlider.numberOfTickMarks = steps.count
+        durationSlider.allowsTickMarkValuesOnly = true
+        durationSlider.doubleValue = Double(Settings.nearestDurationStep(Settings.shared.duration))
+        durationSlider.isContinuous = true
+        durationSlider.target = self
+        durationSlider.action = #selector(durationChanged)
+        durationSlider.controlSize = .regular
+        durationSlider.widthAnchor.constraint(equalToConstant: 460 * s).isActive = true
+        durationValue.font = .monospacedDigitSystemFont(ofSize: 13 * s, weight: .regular)
+        durationValue.textColor = .white
+        updateDurationLabel()
+        let durRow = NSStackView(views: [durationSlider, durationValue])
+        durRow.spacing = 14 * s
+        photosPage.addArrangedSubview(durRow)
+        photosPage.setCustomSpacing(20 * s, after: durRow)
 
         // Transition
-        stack.addArrangedSubview(header("Transition", "how one photo gives way to the next"))
+        photosPage.addArrangedSubview(header("Transition", "how one photo gives way to the next"))
         transitionControl.selectedSegment = PhotoTransition.allCases.firstIndex(of: Settings.shared.transition) ?? 0
         transitionControl.target = self
         transitionControl.action = #selector(transitionChanged)
         transitionControl.segmentDistribution = .fillEqually
         transitionControl.widthAnchor.constraint(equalToConstant: 600 * s).isActive = true
-        stack.addArrangedSubview(transitionControl)
-        stack.setCustomSpacing(20 * s, after: transitionControl)
+        photosPage.addArrangedSubview(transitionControl)
+        photosPage.setCustomSpacing(20 * s, after: transitionControl)
 
         // Filter
-        stack.addArrangedSubview(header("Filter"))
+        photosPage.addArrangedSubview(header("Filter"))
         filterControl.selectedSegment = PhotoFilter.allCases.firstIndex(of: Settings.shared.filter) ?? 0
         filterControl.target = self
         filterControl.action = #selector(filterChanged)
         filterControl.segmentDistribution = .fillEqually
         filterControl.widthAnchor.constraint(equalToConstant: 600 * s).isActive = true
-        stack.addArrangedSubview(filterControl)
-        stack.setCustomSpacing(20 * s, after: filterControl)
+        photosPage.addArrangedSubview(filterControl)
 
         // Clock
-        stack.addArrangedSubview(header("Clock", "in the bottom-right corner"))
+        screenPage.addArrangedSubview(header("Clock", "in the bottom-right corner"))
         clockControl.selectedSegment = ClockStyle.allCases.firstIndex(of: Settings.shared.clock) ?? 0
         clockControl.target = self
         clockControl.action = #selector(clockChanged)
         clockControl.segmentDistribution = .fillEqually
         clockControl.widthAnchor.constraint(equalToConstant: 360 * s).isActive = true
-        stack.addArrangedSubview(clockControl)
-        stack.setCustomSpacing(20 * s, after: clockControl)
+        screenPage.addArrangedSubview(clockControl)
+        screenPage.setCustomSpacing(20 * s, after: clockControl)
 
         // Weather
-        stack.addArrangedSubview(header("Weather", "above the clock · free from Open-Meteo.com, no key or account"))
+        screenPage.addArrangedSubview(header("Weather", "above the clock · free from Open-Meteo.com, no key or account"))
         weatherControl.selectedSegment = WeatherStyle.allCases.firstIndex(of: Settings.shared.weather) ?? 0
         weatherControl.target = self
         weatherControl.action = #selector(weatherChanged)
@@ -404,8 +468,8 @@ final class SettingsPanel: NSVisualEffectView {
         unitControl.widthAnchor.constraint(equalToConstant: 100 * s).isActive = true
         let styleRow = NSStackView(views: [weatherControl, unitControl])
         styleRow.spacing = 16 * s
-        stack.addArrangedSubview(styleRow)
-        stack.setCustomSpacing(10 * s, after: styleRow)
+        screenPage.addArrangedSubview(styleRow)
+        screenPage.setCustomSpacing(10 * s, after: styleRow)
         NotificationCenter.default.addObserver(forName: Weather.changed, object: nil, queue: .main) { [weak self] _ in
             self?.unitControl.selectedSegment = Settings.shared.fahrenheit ? 0 : 1
         }
@@ -425,12 +489,12 @@ final class SettingsPanel: NSVisualEffectView {
         weatherRow.alignment = .centerY
         weatherRow.widthAnchor.constraint(lessThanOrEqualToConstant: 600 * s).isActive = true
         weatherPlaceRow = weatherRow
-        stack.addArrangedSubview(weatherRow)
-        stack.setCustomSpacing(20 * s, after: weatherRow)
+        screenPage.addArrangedSubview(weatherRow)
+        screenPage.setCustomSpacing(20 * s, after: weatherRow)
         updateWeatherNote()
 
         // Sleep overnight
-        stack.addArrangedSubview(header("Sleep overnight", "no photos load; they come back by themselves"))
+        screenPage.addArrangedSubview(header("Sleep overnight", "no photos load; they come back by themselves"))
         sleepCheck.target = self
         sleepCheck.action = #selector(sleepChanged)
         sleepCheck.state = Settings.shared.sleepOn ? .on : .off
@@ -451,35 +515,35 @@ final class SettingsPanel: NSVisualEffectView {
         sleepRow.alignment = .centerY
         sleepRow.toolTip = "During these hours the slideshow shows only black and loads nothing, and doesn't start "
             + "when the Mac is idle. Press Space to see photos anyway."
-        stack.addArrangedSubview(sleepRow)
+        screenPage.addArrangedSubview(sleepRow)
         updateSleepPickers()
-        stack.setCustomSpacing(22 * s, after: sleepRow)
+        screenPage.setCustomSpacing(22 * s, after: sleepRow)
         // Several displays
         if NSScreen.screens.count > 1 {
-            stack.addArrangedSubview(header("Several displays", "from the next time the slideshow starts"))
+            screenPage.addArrangedSubview(header("Several displays", "from the next time the slideshow starts"))
             let span = NSButton(checkboxWithTitle: "One photo spread across all the displays, as a panorama",
                                 target: self, action: #selector(spanChanged(_:)))
             span.state = Settings.shared.spanDisplays ? .on : .off
             span.font = .systemFont(ofSize: 12.5 * s)
-            stack.addArrangedSubview(span)
-            stack.setCustomSpacing(22 * s, after: span)
+            screenPage.addArrangedSubview(span)
+            screenPage.setCustomSpacing(22 * s, after: span)
         }
 
         // Access key (hidden for now)
         if Self.showKeyField {
-        stack.addArrangedSubview(header("Unsplash access key"))
+        screenPage.addArrangedSubview(header("Unsplash access key"))
         keyField.placeholderString = Unsplash.shared.key == nil
             ? "Paste your Unsplash Access Key"
             : "Using your saved key · paste a new one to replace it"
         keyField.widthAnchor.constraint(equalToConstant: 600 * s).isActive = true
         keyField.target = self
         keyField.action = #selector(done)
-        stack.addArrangedSubview(keyField)
+        screenPage.addArrangedSubview(keyField)
         keyStatus.font = .systemFont(ofSize: 11.5 * s)
         keyStatus.textColor = .secondaryLabelColor
         updateKeyStatus()
-        stack.addArrangedSubview(keyStatus)
-        stack.setCustomSpacing(22 * s, after: keyStatus)
+        screenPage.addArrangedSubview(keyStatus)
+        screenPage.setCustomSpacing(22 * s, after: keyStatus)
         }
 
         // Done
@@ -490,8 +554,61 @@ final class SettingsPanel: NSVisualEffectView {
         let spacer = NSView()
         let buttons = NSStackView(views: [spacer, doneButton])
         buttons.translatesAutoresizingMaskIntoConstraints = false
+        stack.setCustomSpacing(18 * s, after: pagesBox)
         stack.addArrangedSubview(buttons)
         buttons.widthAnchor.constraint(equalToConstant: 600 * s).isActive = true
+
+        // One height for every tab (the tallest), so the panel doesn't jump
+        // when switching; opening the categories may make it taller.
+        let tallest = pages.map(\.fittingSize.height).max() ?? 0
+        pagesBox.heightAnchor.constraint(greaterThanOrEqualToConstant: tallest).isActive = true
+        setCategoriesOpen(Self.categoriesOpen)
+        showTab(Self.lastTab)
+        updateTopicsSummary()
+    }
+
+    // MARK: Tabs and the folded categories
+
+    /// The tab and fold last used, kept while the app runs.
+    private static var lastTab = 0
+    private static var categoriesOpen = false
+
+    @objc private func tabChanged() { showTab(tabControl.selectedSegment) }
+
+    private func showTab(_ i: Int) {
+        let i = pages.indices.contains(i) ? i : 0
+        Self.lastTab = i
+        tabControl.selectedSegment = i
+        for (n, page) in pages.enumerated() { page.isHidden = n != i }
+    }
+
+    @objc private func foldChanged() { setCategoriesOpen(foldButton.state == .on) }
+    @objc private func toggleCategories() { setCategoriesOpen(!Self.categoriesOpen) }
+
+    private func setCategoriesOpen(_ open: Bool) {
+        Self.categoriesOpen = open
+        foldButton.state = open ? .on : .off
+        topicsFold.isHidden = !open
+        topicsSummary.isHidden = open
+        if !open && editingTopics { toggleEditTopics() }
+    }
+
+    /// "♥ Favorites, Nature and 2 more", beside the folded Categories.
+    private func updateTopicsSummary() {
+        let text: String
+        if Settings.shared.zenMode {
+            text = "Zen mode's calming photos"
+        } else {
+            let titles = topicChecks.isEmpty
+                ? Settings.shared.topicSlugs.map { TopicStore.searchWords($0).map(TopicStore.titleCase) ?? $0.capitalized }
+                : topicChecks.filter { $0.button.state == .on }.map { $0.button.title.replacingOccurrences(of: "🔍 ", with: "") }
+            switch titles.count {
+            case 0: text = "All categories"
+            case 1, 2: text = titles.joined(separator: ", ")
+            default: text = titles.prefix(2).joined(separator: ", ") + " and \(titles.count - 2) more"
+            }
+        }
+        topicsSummary.stringValue = "· " + text
     }
 
     private func showTopics(_ topics: [Topic]) {
@@ -548,6 +665,7 @@ final class SettingsPanel: NSVisualEffectView {
             grid.addRow(with: row)
         }
         topicsBox.addArrangedSubview(grid)
+        updateTopicsSummary()
         if editingTopics {
             let removedCount = topics.filter { hidden.contains($0.slug) }.count
             let note = NSTextField(labelWithString: "Click ⊖ to remove a category (Favorites and NASA's own pictures stay). Your own searches can be added again below.")
@@ -595,6 +713,7 @@ final class SettingsPanel: NSVisualEffectView {
 
     @objc private func toggleEditTopics() {
         applyTopics()  // keep any boxes just ticked
+        if !editingTopics && !Self.categoriesOpen { setCategoriesOpen(true) }
         editingTopics.toggle()
         editTopicsButton.title = editingTopics ? "Done editing" : "Edit list"
         showTopics(TopicStore.shared.topics)
@@ -641,6 +760,12 @@ final class SettingsPanel: NSVisualEffectView {
     @objc private func zenChanged() {
         Settings.shared.zenMode = zenCheck.state == .on
         updateZen()
+        updateTopicsSummary()
+    }
+
+    @objc private func soundOutsideZenChanged() {
+        Settings.shared.soundOutsideZen = soundOutsideZenCheck.state == .on
+        updateZen()
     }
 
     @objc private func zenSoundChanged() {
@@ -653,9 +778,10 @@ final class SettingsPanel: NSVisualEffectView {
         Settings.shared.zenVolume = zenVolume.doubleValue
     }
 
-    /// The sound and volume only while Zen mode is on; the volume only with a sound.
+    /// The sound and volume always show (they play in Zen mode, or outside
+    /// it when ticked); the volume only with a sound.
     private func updateZen() {
-        zenSoundRow.isHidden = !Settings.shared.zenMode
+        zenSoundRow.alphaValue = Settings.shared.zenMode || Settings.shared.soundOutsideZen ? 1 : 0.55
         zenVolume.isEnabled = Settings.shared.zenSound != .off
         updateDurationLabel()
     }
@@ -817,6 +943,7 @@ final class SettingsPanel: NSVisualEffectView {
         }
         hiddenNote.isHidden = empty
         unhideButton.isHidden = empty
+        hiddenNone.isHidden = !empty
     }
 
     @objc private func unhide() {
@@ -907,6 +1034,7 @@ final class SettingsPanel: NSVisualEffectView {
     /// categories right away. Clicks within a moment of each other are
     /// applied together, so ticking several boxes costs one API request.
     @objc private func topicsChanged() {
+        updateTopicsSummary()
         applyTopicsWork?.cancel()
         let w = DispatchWorkItem { [weak self] in self?.applyTopics() }
         applyTopicsWork = w

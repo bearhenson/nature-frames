@@ -28,6 +28,7 @@ Pick something, open a GitHub Issue for it, and build it with Claude.
 - [x] Smarter guesses: weigh the photographer's home, description, tags and related photos with the image, and show a confidence level
 - [x] Your own categories: any word, searched on Unsplash
 - [x] On-screen Pause / Play button
+- [x] Like the website (December 2026): a countdown ring on Pause, ‹ › beside Pause, Zen sound outside Zen mode, Settings in four tabs with folded categories
 - [x] Wide photos pan across portrait displays
 - [x] Smart drift toward the photo's subject (Apple Vision, on the Mac)
 - [x] Where in the world: a small satellite map and the local time there

@@ -130,6 +130,12 @@ final class Settings {
         set { d.set(newValue.rawValue, forKey: "ZenSound"); post(Zen.changed) }
     }
 
+    /// Zen mode's sound plays outside Zen mode too (off at first).
+    var soundOutsideZen: Bool {
+        get { d.bool(forKey: "SoundOutsideZen") }
+        set { d.set(newValue, forKey: "SoundOutsideZen"); post(Zen.changed) }
+    }
+
     /// The Zen sound's volume, 0 to 1 (quiet at first).
     var zenVolume: Double {
         get { d.object(forKey: "ZenVolume") == nil ? 0.5 : d.double(forKey: "ZenVolume") }
