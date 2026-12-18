@@ -17,7 +17,7 @@ Pale Blue was called **Nature Frames** until December 2026 (repos were `nature-f
 - **Follow the Unsplash API guidelines:** hotlink the image URLs Unsplash returns, always show the photographer's name with a link to their profile, and add `utm_source=nature_frames&utm_medium=referral` to every Unsplash link (`Unsplash.withUTM`). Skip Unsplash+ (premium) photos.
 - **Respect the demo rate limit (50 requests an hour).** Batch requests (30 photos each), don't add per-photo API calls, keep the saved upcoming photos, and keep the cache fallback in `Feed`. The slideshow opens on every idle start, so anything a launch fetches is multiplied by how often the Mac goes idle.
 - **The photo comes first.** Text and controls stay hidden except for the brief credit on each new photo, or when the mouse moves.
-- **Only Esc ends the slideshow.** A click on the photo shows the controls, or fades them away if they're up; other keys show them; ← and → (and the ‹ › buttons) browse. Clicking an Unsplash link also closes it, because the browser opens.
+- **Only Esc or the ✕ button ends the slideshow.** A click on the photo shows the controls, or fades them away if they're up; other keys show them; ← and → (and the ‹ › buttons) browse. Clicking an Unsplash link also closes it, because the browser opens. The ✕ (top left, where a Mac window's close button is) shows and fades with the other controls; Scott asked for it in December 2026.
 - **Keep `README.md` current.** Every change that adds, removes or changes a feature also updates the Features list in `README.md`, in the same commit. Tick off `ROADMAP.md` items as they're done.
 
 ## Map

@@ -560,6 +560,9 @@ final class SlideshowView: NSView {
     /// controls are up (the same as ← and →).
     private let prevButton: PillButton
     private let nextButton: PillButton
+    /// ✕ in the top-left corner, where a Mac window's close button sits:
+    /// closes Pale Blue, the same as Esc. Shows and fades with the controls.
+    private let closeButton: PillButton
     /// Where a click on the photo hid the controls: small movements of the
     /// mouse near there don't bring them straight back.
     private var hiddenByClickAt: NSPoint?
@@ -654,6 +657,7 @@ final class SlideshowView: NSView {
         notForMeButton = PillButton(symbol: "hand.thumbsdown", size: 14 * s, accessibility: "Not for me")
         prevButton = PillButton(symbol: "chevron.left", size: 17 * s, accessibility: "Previous photo")
         nextButton = PillButton(symbol: "chevron.right", size: 17 * s, accessibility: "Next photo")
+        closeButton = PillButton(symbol: "xmark", size: 14 * s, accessibility: "Close Pale Blue")
         super.init(frame: frame)
 
         wantsLayer = true
@@ -746,7 +750,9 @@ final class SlideshowView: NSView {
         prevButton.toolTip = "Previous photo (←)"
         nextButton.action = { [weak self] in self?.advance(); self?.activateControls() }
         nextButton.toolTip = "Next photo (→)"
-        for b in [prevButton, nextButton, pauseButton] {
+        closeButton.action = { [weak self] in self?.onDismiss?() }
+        closeButton.toolTip = "Close Pale Blue (Esc)"
+        for b in [prevButton, nextButton, pauseButton, closeButton] {
             b.alphaValue = 0
             b.isHidden = true   // no clicks while faded out
             b.translatesAutoresizingMaskIntoConstraints = false
@@ -824,8 +830,11 @@ final class SlideshowView: NSView {
             nextButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             pauseButton.centerXAnchor.constraint(equalTo: centerXAnchor),
             pauseButton.centerYAnchor.constraint(equalTo: centerYAnchor),
-            pausedPill.topAnchor.constraint(equalTo: topAnchor, constant: 28 * s),
-            pausedPill.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32 * s),
+            closeButton.topAnchor.constraint(equalTo: topAnchor, constant: 28 * s),
+            closeButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32 * s),
+            // The Paused pill sits just right of ✕.
+            pausedPill.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
+            pausedPill.leadingAnchor.constraint(equalTo: closeButton.trailingAnchor, constant: 12 * s),
             sleepPill.centerXAnchor.constraint(equalTo: centerXAnchor),
             sleepPill.centerYAnchor.constraint(equalTo: centerYAnchor),
             chrome.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -32 * s),
@@ -1306,18 +1315,20 @@ final class SlideshowView: NSView {
     private func setNavButtons(visible: Bool, duration: TimeInterval) {
         let owner = leader ?? self
         let canGoBack = owner.shownIndex > 0
-        if visible { prevButton.isHidden = false; nextButton.isHidden = false; pauseButton.isHidden = false }
+        if visible { prevButton.isHidden = false; nextButton.isHidden = false; pauseButton.isHidden = false; closeButton.isHidden = false }
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = duration
             ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             prevButton.animator().alphaValue = visible ? (canGoBack ? 1 : 0.35) : 0
             nextButton.animator().alphaValue = visible ? 1 : 0
             pauseButton.animator().alphaValue = visible ? 1 : 0
+            closeButton.animator().alphaValue = visible ? 1 : 0
         }, completionHandler: { [weak self] in
             guard let self, !self.controlsActive else { return }
             self.prevButton.isHidden = true
             self.nextButton.isHidden = true
             self.pauseButton.isHidden = true
+            self.closeButton.isHidden = true
         })
     }
 
@@ -1374,6 +1385,7 @@ final class SlideshowView: NSView {
             || prevButton.frame.insetBy(dx: -20, dy: -20).contains(p)
             || pauseButton.frame.insetBy(dx: -20, dy: -20).contains(p)
             || nextButton.frame.insetBy(dx: -20, dy: -20).contains(p)
+            || closeButton.frame.insetBy(dx: -20, dy: -20).contains(p)
     }
 
     // MARK: Clock

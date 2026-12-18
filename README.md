@@ -56,6 +56,7 @@ Photos come fresh from Unsplash. If Unsplash can't be reached, or its hourly req
 - **The Pause button** (❚❚) sits in the **middle of the screen**, like a video player's, and shows and fades with the other controls. It does the same as Space, and turns into ▶ Play while paused. **While the slideshow plays, a thin ring around it fills up** until the next photo, so it's plain the slideshow is moving on; the ring goes away while paused.
 - **Double-click** the photo to add it to Favorites, with a big heart that pops up in the middle, as on Instagram.
 - **Esc** is the only key that ends the slideshow. A hint in the top-right corner says so when the slideshow starts and whenever the controls are showing.
+- **The ✕ button** in the top-left corner, where a Mac window's close button sits, closes Pale Blue too. It shows and fades with the other controls, and looks like the other round buttons.
 - **Click the photo** to hide the controls: the credit, links and buttons fade gently away (a little faster than when they fade on their own), so you can look at the photo. A small nudge of the mouse right after doesn't bring them straight back; a real move or another click does. Clicks on a button or link still do what they say.
 - **Move the mouse** (or click, or press another key) to bring back the credit, the buttons and the links:
   - **More by the photographer** opens their Unsplash profile.

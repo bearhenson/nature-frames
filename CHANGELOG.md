@@ -7,6 +7,7 @@ Changes people can see, newest first. Pale Blue is built from `main` with no ver
 ### Added
 - A ring around the Pause button fills up until the next photo while the slideshow plays.
 - Zen mode's sound can play outside Zen mode (Play it outside Zen mode too).
+- A ✕ button in the top-left corner closes Pale Blue, shown with the other controls.
 
 ### Changed
 - ‹ and › sit beside the Pause button in the middle instead of at the screen edges.
