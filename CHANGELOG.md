@@ -2,6 +2,16 @@
 
 Changes people can see, newest first. Pale Blue is built from `main` with no version numbers, so entries are grouped by the day they were merged, in the [Keep a Changelog](https://keepachangelog.com) style. When you merge a change people will notice, add a line under today's date (start the section if it isn't there).
 
+## 2026-12-18
+
+### Added
+- A ring around the Pause button fills up until the next photo while the slideshow plays.
+- Zen mode's sound can play outside Zen mode (Play it outside Zen mode too).
+
+### Changed
+- ‹ and › sit beside the Pause button in the middle instead of at the screen edges.
+- Settings is split into four tabs (Photos, Zen & Sound, Screen, Favorites), and the categories fold to one line saying what's chosen, as on the website.
+
 ## 2026-12-17
 
 ### Added

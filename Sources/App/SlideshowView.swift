@@ -101,6 +101,45 @@ final class PillButton: NSView {
     override func layout() {
         super.layout()
         layer?.cornerRadius = bounds.height / 2
+        if let ring {
+            ring.frame = bounds
+            // From the top, clockwise (the layer's y axis points up).
+            let path = CGMutablePath()
+            path.addArc(center: CGPoint(x: bounds.midX, y: bounds.midY),
+                        radius: bounds.width / 2 - ring.lineWidth / 2 - 1,
+                        startAngle: .pi / 2, endAngle: .pi / 2 - 2 * .pi, clockwise: true)
+            ring.path = path
+        }
+    }
+
+    /// A ring round the edge of the Pause button that fills up over
+    /// `seconds`, the time until the next photo, so it's plain that the
+    /// slideshow is carrying on. 0 takes it away (paused).
+    private var ring: CAShapeLayer?
+    func runRing(seconds: TimeInterval) {
+        let r: CAShapeLayer
+        if let ring { r = ring } else {
+            r = CAShapeLayer()
+            r.fillColor = nil
+            r.strokeColor = NSColor.white.withAlphaComponent(0.85).cgColor
+            r.lineWidth = max(2, size * 0.08)
+            r.lineCap = .round
+            r.strokeEnd = 0
+            layer?.addSublayer(r)
+            ring = r
+            needsLayout = true
+        }
+        r.removeAnimation(forKey: "ring")
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        r.strokeEnd = seconds > 0 ? 1 : 0
+        CATransaction.commit()
+        guard seconds > 0 else { return }
+        let a = CABasicAnimation(keyPath: "strokeEnd")
+        a.fromValue = 0
+        a.toValue = 1
+        a.duration = seconds
+        r.add(a, forKey: "ring")
     }
 
     private func setHover(_ on: Bool) {
@@ -517,7 +556,7 @@ final class SlideshowView: NSView {
     /// photographer, for good (see Hidden).
     private let notForMeButton: PillButton
     private let notForMeChoices = NSStackView()
-    /// Previous and next photo, at the left and right edges while the
+    /// Previous and next photo, either side of the Pause button while the
     /// controls are up (the same as ← and →).
     private let prevButton: PillButton
     private let nextButton: PillButton
@@ -775,9 +814,10 @@ final class SlideshowView: NSView {
 
         NSLayoutConstraint.activate([
             chrome.topAnchor.constraint(equalTo: topAnchor, constant: 28 * s),
-            prevButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32 * s),
+            // ‹ and › sit either side of Pause, in the middle of the screen.
+            prevButton.trailingAnchor.constraint(equalTo: pauseButton.leadingAnchor, constant: -22 * s),
             prevButton.centerYAnchor.constraint(equalTo: centerYAnchor),
-            nextButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -32 * s),
+            nextButton.leadingAnchor.constraint(equalTo: pauseButton.trailingAnchor, constant: 22 * s),
             nextButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             pauseButton.centerXAnchor.constraint(equalTo: centerXAnchor),
             pauseButton.centerYAnchor.constraint(equalTo: centerYAnchor),
@@ -1008,11 +1048,15 @@ final class SlideshowView: NSView {
     }
 
     private func scheduleAdvance() {
-        guard running, current != nil, !paused, !isFollower, !Bedtime.shared.asleep else { return }
+        guard running, current != nil, !paused, !isFollower, !Bedtime.shared.asleep else {
+            pauseButton.runRing(seconds: 0)
+            return
+        }
         advanceTimer?.invalidate()
         let t = Timer(timeInterval: Settings.shared.photoSeconds, repeats: false) { [weak self] _ in self?.advance() }
         RunLoop.main.add(t, forMode: .common)
         advanceTimer = t
+        pauseButton.runRing(seconds: Settings.shared.photoSeconds)
     }
 
     private func updateStatus() {
@@ -1476,6 +1520,7 @@ final class SlideshowView: NSView {
         paused = true
         advanceTimer?.invalidate()
         advanceTimer = nil
+        pauseButton.runRing(seconds: 0)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if let p = front.presentation() { front.transform = p.transform }
