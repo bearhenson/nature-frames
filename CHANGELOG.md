@@ -12,6 +12,9 @@ Changes people can see, newest first. Pale Blue is built from `main` with no ver
 - ‹ and › sit beside the Pause button in the middle instead of at the screen edges.
 - Settings is split into four tabs (Photos, Zen & Sound, Screen, Favorites), and the categories fold to one line saying what's chosen, as on the website.
 
+### Fixed
+- The 👎 button lines up right under the ♥ button.
+
 ## 2026-12-17
 
 ### Added

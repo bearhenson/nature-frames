@@ -731,7 +731,10 @@ final class SlideshowView: NSView {
         notForMeButton.toolTip = "Not for me: hide this photo or photographer for good"
         notForMeChoices.spacing = 8 * s
         notForMeChoices.isHidden = true
-        let notForMeRow = NSStackView(views: [notForMeChoices, notForMeButton])
+        // Both in the trailing gravity area, so 👎 lines up right under ♥ (in
+        // the default leading area it slid to the left edge of the row).
+        let notForMeRow = NSStackView()
+        notForMeRow.setViews([notForMeChoices, notForMeButton], in: .trailing)
         notForMeRow.spacing = 12 * s
         notForMeRow.alignment = .centerY
         chrome.addArrangedSubview(notForMeRow)
