@@ -719,7 +719,7 @@ final class SlideshowView: NSView {
         saveButton.toolTip = "Save this photo to Downloads"
         heartButton.action = { [weak self] in self?.toggleFavorite() }
         heartButton.toolTip = "Add to Favorites (L)"
-        pauseButton.action = { [weak self] in self?.togglePause() }
+        pauseButton.action = { [weak self] in self?.togglePause(); self?.activateControls() }
         pauseButton.toolTip = "Pause (Space)"
 
         let topRow = NSStackView(views: [hintPill, gear])
@@ -1395,8 +1395,10 @@ final class SlideshowView: NSView {
     /// Fades the controls away: slowly on their own after a while, or
     /// quicker (`duration` 0.7) when the viewer clicks the photo.
     private func deactivateControls(force: Bool = false, duration: TimeInterval = 1.6) {
-        // Stay up while Settings is open or the pointer rests on a control.
-        if !force && (settingsPanel != nil || saving || pointerOverControls()) {
+        // Stay up only while Settings is open or a photo is being saved.
+        // Otherwise everything fades the same way once the mouse and keys
+        // rest, even with the pointer still over a button or link.
+        if !force && (settingsPanel != nil || saving) {
             scheduleControlsHide(after: 1)
             return
         }
@@ -1413,17 +1415,6 @@ final class SlideshowView: NSView {
         setNavButtons(visible: false, duration: duration)
         if Settings.shared.cornerFade && cornerHideWork == nil { setCorner(visible: false, duration: max(duration, 1.6)) }
         NSCursor.setHiddenUntilMouseMoves(true)
-    }
-
-    private func pointerOverControls() -> Bool {
-        guard let window else { return false }
-        let p = convert(window.mouseLocationOutsideOfEventStream, from: nil)
-        let creditRect = credit.convert(credit.stack.frame, to: self).insetBy(dx: -20, dy: -20)
-        return creditRect.contains(p) || chrome.frame.insetBy(dx: -20, dy: -20).contains(p)
-            || prevButton.frame.insetBy(dx: -20, dy: -20).contains(p)
-            || pauseButton.frame.insetBy(dx: -20, dy: -20).contains(p)
-            || nextButton.frame.insetBy(dx: -20, dy: -20).contains(p)
-            || closeButton.frame.insetBy(dx: -20, dy: -20).contains(p)
     }
 
     // MARK: Clock
