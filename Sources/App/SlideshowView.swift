@@ -580,6 +580,9 @@ final class SlideshowView: NSView {
     private let weatherLabel = NSTextField(labelWithString: "")
     private let weatherRow = WeatherCorner()
     private let corner = NSStackView()
+    /// Fades the corner away a while after each new photo (Settings ›
+    /// Fade the date, time and weather); nil once it has run.
+    private var cornerHideWork: DispatchWorkItem?
     /// The big heart that pops up on a double-click (as on Instagram).
     private let heartLayer = CALayer()
     /// The "Paused" / "Resuming" badge in the middle of the screen.
@@ -716,7 +719,7 @@ final class SlideshowView: NSView {
         saveButton.toolTip = "Save this photo to Downloads"
         heartButton.action = { [weak self] in self?.toggleFavorite() }
         heartButton.toolTip = "Add to Favorites (L)"
-        pauseButton.action = { [weak self] in self?.togglePause() }
+        pauseButton.action = { [weak self] in self?.togglePause(); self?.activateControls() }
         pauseButton.toolTip = "Pause (Space)"
 
         let topRow = NSStackView(views: [hintPill, gear])
@@ -862,6 +865,7 @@ final class SlideshowView: NSView {
         }
         nc.addObserver(forName: Settings.clockChanged, object: nil, queue: .main) { [weak self] _ in
             self?.updateClock()
+            self?.flashCorner()   // fading turned on or off, or a new time
         }
         nc.addObserver(forName: Settings.topicsChanged, object: nil, queue: .main) { [weak self] _ in
             self?.switchCategories()
@@ -1091,6 +1095,7 @@ final class SlideshowView: NSView {
     private func present(_ item: Feed.Item, _ image: CGImage, backward: Bool = false) {
         current = item
         updateStatus()
+        flashCorner()
         updateHeart()
         if controlsActive { setNavButtons(visible: true, duration: 0.3) }  // dim ‹ at the first photo
         let incoming = back
@@ -1306,8 +1311,40 @@ final class SlideshowView: NSView {
                 chrome.animator().alphaValue = 1
             }
             setNavButtons(visible: true, duration: 0.4)
+            setCorner(visible: true, duration: 0.4)
         }
         scheduleControlsHide(after: creditSeconds)
+    }
+
+    /// Fades the date, time and weather in the corner in or out. While
+    /// faded out it is hidden too, so a click there can't open Weather.
+    private func setCorner(visible: Bool, duration: TimeInterval) {
+        if visible { corner.isHidden = false }
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = duration
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            corner.animator().alphaValue = visible ? 1 : 0
+        }, completionHandler: { [weak self] in
+            guard let self, self.corner.alphaValue == 0 else { return }
+            self.corner.isHidden = true
+        })
+    }
+
+    /// Each new photo brings the corner back. With Settings › Fade the
+    /// date, time and weather on, it fades away again after the seconds
+    /// chosen (or later, when the controls go); off, it stays.
+    private func flashCorner() {
+        cornerHideWork?.cancel()
+        cornerHideWork = nil
+        setCorner(visible: true, duration: corner.alphaValue > 0.99 ? 0 : 0.6)
+        guard Settings.shared.cornerFade else { return }
+        let w = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.cornerHideWork = nil
+            if !self.controlsActive { self.setCorner(visible: false, duration: 2.4) }
+        }
+        cornerHideWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(Settings.shared.cornerSeconds), execute: w)
     }
 
     /// Fades the previous and next buttons in or out. The previous button
@@ -1358,8 +1395,10 @@ final class SlideshowView: NSView {
     /// Fades the controls away: slowly on their own after a while, or
     /// quicker (`duration` 0.7) when the viewer clicks the photo.
     private func deactivateControls(force: Bool = false, duration: TimeInterval = 1.6) {
-        // Stay up while Settings is open or the pointer rests on a control.
-        if !force && (settingsPanel != nil || saving || pointerOverControls()) {
+        // Stay up only while Settings is open or a photo is being saved.
+        // Otherwise everything fades the same way once the mouse and keys
+        // rest, even with the pointer still over a button or link.
+        if !force && (settingsPanel != nil || saving) {
             scheduleControlsHide(after: 1)
             return
         }
@@ -1374,18 +1413,8 @@ final class SlideshowView: NSView {
             chrome.animator().alphaValue = 0
         }
         setNavButtons(visible: false, duration: duration)
+        if Settings.shared.cornerFade && cornerHideWork == nil { setCorner(visible: false, duration: max(duration, 1.6)) }
         NSCursor.setHiddenUntilMouseMoves(true)
-    }
-
-    private func pointerOverControls() -> Bool {
-        guard let window else { return false }
-        let p = convert(window.mouseLocationOutsideOfEventStream, from: nil)
-        let creditRect = credit.convert(credit.stack.frame, to: self).insetBy(dx: -20, dy: -20)
-        return creditRect.contains(p) || chrome.frame.insetBy(dx: -20, dy: -20).contains(p)
-            || prevButton.frame.insetBy(dx: -20, dy: -20).contains(p)
-            || pauseButton.frame.insetBy(dx: -20, dy: -20).contains(p)
-            || nextButton.frame.insetBy(dx: -20, dy: -20).contains(p)
-            || closeButton.frame.insetBy(dx: -20, dy: -20).contains(p)
     }
 
     // MARK: Clock

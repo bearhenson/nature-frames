@@ -2,6 +2,14 @@
 
 Changes people can see, newest first. Pale Blue is built from `main` with no version numbers, so entries are grouped by the day they were merged, in the [Keep a Changelog](https://keepachangelog.com) style. When you merge a change people will notice, add a line under today's date (start the section if it isn't there).
 
+## 2026-12-19
+
+### Added
+- The date, time and weather can fade away a few seconds after each new photo (Settings › Screen › Fade the date, time and weather), so the photo fills the screen.
+
+### Fixed
+- The controls now fade away a few seconds after you stop using the mouse or keyboard, even when the pointer is left resting on ‹, › or Play after a click.
+
 ## 2026-12-18
 
 ### Added

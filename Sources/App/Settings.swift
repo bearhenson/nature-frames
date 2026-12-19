@@ -256,6 +256,21 @@ final class Settings {
         set { d.set(newValue.rawValue, forKey: "Clock"); post(Self.clockChanged) }
     }
 
+    /// Settings › Screen › Fade the date, time and weather: they show with
+    /// each new photo, then fade away after `cornerSeconds`. Off at first
+    /// (they stay on).
+    var cornerFade: Bool {
+        get { d.bool(forKey: "CornerFade") }
+        set { d.set(newValue, forKey: "CornerFade"); post(Self.clockChanged) }
+    }
+
+    /// The seconds they stay before fading: typed by the viewer, a whole
+    /// number from 1 to 600, 10 at first.
+    var cornerSeconds: Int {
+        get { let v = d.integer(forKey: "CornerSeconds"); return v > 0 ? min(v, 600) : 10 }
+        set { d.set(min(max(newValue, 1), 600), forKey: "CornerSeconds"); post(Self.clockChanged) }
+    }
+
     /// The Pale Blue button in the menu bar (shown by the
     /// paleblue-idle helper, which re-reads this every few seconds).
     var menuBarIcon: Bool {
