@@ -18,7 +18,7 @@ Pale Blue is a native macOS app in Swift and AppKit, built with `swiftc` from th
 | On disk | `PhotoCache.swift`, `History.swift`, `Favorites.swift`, `Hidden.swift` | The last 100 photos and upcoming ones, the ← history, ♥ Favorites, and 👎 hidden photos and photographers |
 | Around the photo | `Focus.swift`, `WorldCard.swift`, `Weather.swift`, `LocationGuess.swift`, `Saver.swift` | Smart drift toward the subject, the map and local time, weather, on-click location guesses, and saving a photo |
 | Modes | `Zen.swift`, `Bedtime.swift`, `Spotify.swift` | Zen mode and its synthesised sounds, the overnight sleep schedule, and Spotify playlists |
-| Settings | `Settings.swift`, `SettingsPanel.swift`, `Rebrand.swift` | Saved settings (`UserDefaults`, domain `local.natureframes`), the panel (four tabs: Photos, Zen & Sound, Screen, Favorites), and the one-time move of old Nature Frames folders |
+| Settings | `Settings.swift`, `SettingsPanel.swift`, `Rebrand.swift` | Saved settings (`UserDefaults`, domain `local.natureframes`), the panel (five tabs: Photos, Zen & Sound, Screen, Favorites, About), and the one-time move of old Nature Frames folders |
 | Build and install | `build.sh`, `install.sh`, `uninstall.sh` | Build into `build/`; install to `/Applications` with the LaunchAgent; remove it all |
 
 ## How a photo reaches the screen

@@ -30,7 +30,7 @@ Pause has to be obvious both ways:
 
 ## Settings
 
-A frosted panel over the photo, in four tabs, so each part fits on a screen and is easy to find:
+A frosted panel over the photo, in five tabs, so each part fits on a screen and is easy to find:
 
 | Tab | What's in it |
 | --- | --- |
@@ -38,6 +38,7 @@ A frosted panel over the photo, in four tabs, so each part fits on a screen and 
 | Zen & Sound | Zen mode, its sound and volume, Play it outside Zen mode too, music from Spotify |
 | Screen | Start automatically, Play for, the menu-bar button, clock, weather, fade the date, time and weather, sleep overnight, several displays |
 | Favorites | Export and Import ♥ Favorites, Hidden with 👎 |
+| About | The tagline, why Pale Blue exists, why "Pale Blue" (Voyager 1's pale blue dot, with Carl Sagan's words in the serif), two pill links (Sagan's Pale Blue Dot at The Planetary Society, Voyager's photo at NASA; they open the browser and end the slideshow), credits |
 
 Every tab keeps the same height, so the panel doesn't jump when switching. Done (or Esc) closes it. The tab last used is remembered while the app runs.
 
