@@ -35,6 +35,8 @@ final class SettingsPanel: NSVisualEffectView {
                                                    trackingMode: .selectOne, target: nil, action: nil)
     private var weatherPlaceRow = NSStackView()
     private let unitControl = NSSegmentedControl(labels: ["°F", "°C"], trackingMode: .selectOne, target: nil, action: nil)
+    private let cornerFadeCheck = NSButton(checkboxWithTitle: "Fade away after", target: nil, action: nil)
+    private let cornerSecondsField = NSTextField()
     private let sleepCheck = NSButton(checkboxWithTitle: "Black screen from", target: nil, action: nil)
     private let sleepFromPicker = NSDatePicker()
     private let sleepUntilPicker = NSDatePicker()
@@ -493,6 +495,30 @@ final class SettingsPanel: NSVisualEffectView {
         screenPage.setCustomSpacing(20 * s, after: weatherRow)
         updateWeatherNote()
 
+        // Fade the date, time and weather
+        screenPage.addArrangedSubview(header("Fade the date, time and weather", "they show with each new photo, then fade away"))
+        cornerFadeCheck.target = self
+        cornerFadeCheck.action = #selector(cornerFadeChanged)
+        cornerFadeCheck.state = Settings.shared.cornerFade ? .on : .off
+        cornerFadeCheck.font = .systemFont(ofSize: 12.5 * s)
+        cornerSecondsField.stringValue = String(Settings.shared.cornerSeconds)
+        cornerSecondsField.font = .monospacedDigitSystemFont(ofSize: 12.5 * s, weight: .regular)
+        cornerSecondsField.alignment = .right
+        cornerSecondsField.target = self
+        cornerSecondsField.action = #selector(cornerSecondsChanged)
+        cornerSecondsField.cell?.sendsActionOnEndEditing = true
+        cornerSecondsField.setAccessibilityLabel("Seconds before the date, time and weather fade")
+        cornerSecondsField.widthAnchor.constraint(equalToConstant: 52 * s).isActive = true
+        let secondsLabel = NSTextField(labelWithString: "seconds")
+        secondsLabel.font = .systemFont(ofSize: 12.5 * s)
+        let fadeRow = NSStackView(views: [cornerFadeCheck, cornerSecondsField, secondsLabel])
+        fadeRow.spacing = 8 * s
+        fadeRow.alignment = .centerY
+        fadeRow.toolTip = "The clock, date and weather show with each new photo, and when you move the mouse, "
+            + "then fade so the photo fills the screen. Untick to keep them on."
+        screenPage.addArrangedSubview(fadeRow)
+        screenPage.setCustomSpacing(20 * s, after: fadeRow)
+
         // Sleep overnight
         screenPage.addArrangedSubview(header("Sleep overnight", "no photos load; they come back by themselves"))
         sleepCheck.target = self
@@ -856,6 +882,25 @@ final class SettingsPanel: NSVisualEffectView {
         if PhotoFilter.allCases.indices.contains(i) { Settings.shared.filter = PhotoFilter.allCases[i] }
     }
 
+    @objc private func cornerFadeChanged() {
+        cornerSecondsChanged()
+        Settings.shared.cornerFade = cornerFadeCheck.state == .on
+    }
+
+    /// The seconds typed: a whole number from 1 to 600 (anything else puts
+    /// back the last one). Typing a new number turns fading on.
+    @objc private func cornerSecondsChanged() {
+        let typed = Int(cornerSecondsField.stringValue.trimmingCharacters(in: .whitespaces))
+        if let typed, typed != Settings.shared.cornerSeconds {
+            Settings.shared.cornerSeconds = typed
+            if !Settings.shared.cornerFade {
+                cornerFadeCheck.state = .on
+                Settings.shared.cornerFade = true
+            }
+        }
+        cornerSecondsField.stringValue = String(Settings.shared.cornerSeconds)
+    }
+
     @objc private func clockChanged() {
         let i = clockControl.selectedSegment
         if ClockStyle.allCases.indices.contains(i) { Settings.shared.clock = ClockStyle.allCases[i] }
@@ -932,7 +977,10 @@ final class SettingsPanel: NSVisualEffectView {
         Settings.shared.spanDisplays = sender.state == .on
     }
 
-    @objc private func done() { onClose?() }
+    @objc private func done() {
+        cornerSecondsChanged()   // a number typed but not yet confirmed
+        onClose?()
+    }
 
     private func updateHidden() {
         let empty = Hidden.shared.isEmpty

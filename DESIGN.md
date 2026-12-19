@@ -18,7 +18,7 @@ How Pale Blue looks and behaves on screen, as of 18 December 2026. The logo, col
 | Top right | The hint pill (Esc to exit, ← →, Space, double-click), ⚙︎ Settings; below it ⤓ save, ♥ Favorites, 👎 Not for me, in one right-aligned column |
 | Middle | ‹ previous, ❚❚ Pause / ▶ Play, › next, side by side like a video player's. While playing, a thin white ring around Pause fills up until the next photo |
 | Bottom left | The credit: category, title (serif), "Photo by … on Unsplash", place with 📍, the small satellite map and local time, then the link pills |
-| Bottom right | Weather above the clock (both optional) |
+| Bottom right | Weather above the clock (both optional). They stay on, or fade away a chosen number of seconds after each new photo and come back with the controls |
 
 The ✕, ‹ ▶ › and the right-hand column show and fade together with the mouse. The Paused pill stays while paused. Clicking a link or the weather opens the browser or Weather app and closes the slideshow.
 
@@ -36,7 +36,7 @@ A frosted panel over the photo, in four tabs, so each part fits on a screen and 
 | --- | --- |
 | Photos | Categories (folded to one line that says what's chosen, such as "♥ Favorites, Nature and 2 more"; click to open, with Edit list and Add your own), time on each photo, transition, filter |
 | Zen & Sound | Zen mode, its sound and volume, Play it outside Zen mode too, music from Spotify |
-| Screen | Start automatically, Play for, the menu-bar button, clock, weather, sleep overnight, several displays |
+| Screen | Start automatically, Play for, the menu-bar button, clock, weather, fade the date, time and weather, sleep overnight, several displays |
 | Favorites | Export and Import ♥ Favorites, Hidden with 👎 |
 
 Every tab keeps the same height, so the panel doesn't jump when switching. Done (or Esc) closes it. The tab last used is remembered while the app runs.
