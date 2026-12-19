@@ -1822,6 +1822,7 @@ final class SlideshowView: NSView {
             panel = SettingsPanel(scale: s * bounds.height * 0.94 / tall, feed: feed)
         }
         panel.onClose = { [weak self] in self?.toggleSettings() }
+        panel.onOpen = { [weak self] url in self?.onOpen?(url) }
         panel.translatesAutoresizingMaskIntoConstraints = false
         panel.alphaValue = 0
         addSubview(panel)
